@@ -8,3 +8,5 @@ void w64_hpath(void){abort();}
 void w64_screen_pixels(void){abort();}
 void w64_top(void){abort();}
 void w64_view(void){abort();}
+
+int w64_ui_scale = 1;

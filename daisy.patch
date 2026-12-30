@@ -29,8 +29,50 @@
 +    print("NativeAOT key",ck)
 +    if os.getenv("ONLY_CACHE") and not os.path.exists(os.path.join(buildcache.root(),"ilc",ck,"program.o")): sys.exit("Cache miss")
      if buildcache.get('ilc', ck, kept):
+--- a/kit/w64/ctl.h
++++ b/kit/w64/ctl.h
+@@ -98,3 +98,3 @@
+ @end
+-static int popup_list(w64win *w, lst *l) { __block int r = -1; int x, y; cscreen(w, &x, &y); double H = w64_screen().height; w64_surface_flush(); on_main(^{ @autoreleasepool { NSMenu *mn = [[NSMenu alloc] init]; mn.autoenablesItems = NO; W64Pick *p = [W64Pick new]; p->pk = -1; NSMenuItem *cur_ = nil; for (int i = 0; i < l->n; i++) { NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:l->it[i].s ? ns(l->it[i].s) : [NSString stringWithFormat:@"%d", i + 1] action:@selector(pick:) keyEquivalent:@""]; it.target = p; it.tag = i; if (i == l->cur) { it.state = NSControlStateValueOn; cur_ = it; } [mn addItem:it]; } mn.minimumWidth = w->rw; mn.font = [NSFont menuFontOfSize:12]; [mn popUpMenuPositioningItem:cur_ atLocation:NSMakePoint(x, H - y - (cur_ ? 2 : w->rh)) inView:nil]; r = p->pk; } }); return r; }
++static int popup_list(w64win *w, lst *l) { __block int r = -1; int x, y; cscreen(w, &x, &y); double H = w64_screen().height; w64_surface_flush(); on_main(^{ @autoreleasepool { NSMenu *mn = [[NSMenu alloc] init]; mn.autoenablesItems = NO; W64Pick *p = [W64Pick new]; p->pk = -1; NSMenuItem *cur_ = nil; for (int i = 0; i < l->n; i++) { NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:l->it[i].s ? ns(l->it[i].s) : [NSString stringWithFormat:@"%d", i + 1] action:@selector(pick:) keyEquivalent:@""]; it.target = p; it.tag = i; if (i == l->cur) { it.state = NSControlStateValueOn; cur_ = it; } [mn addItem:it]; } mn.minimumWidth = (double)w->rw / w64_ui_scale; mn.font = [NSFont menuFontOfSize:12]; [mn popUpMenuPositioningItem:cur_ atLocation:NSMakePoint((double)x / w64_ui_scale, (H - y - (cur_ ? 2 * w64_ui_scale : w->rh)) / w64_ui_scale) inView:nil]; r = p->pk; } }); return r; }
+ static void cbsel(w64win *w, cmb *c, int i) { c->l.cur = i >= 0 && i < c->l.n ? i : -1; if (c->ed) { const uint16_t *s = c->l.cur >= 0 ? c->l.it[c->l.cur].s : 0; wsend(c->ed, 0xc, 0, (int64_t)(s ? s : u"")); wsend(c->ed, 0xb1, 0, -1); } inval(w, 0, 1, 0); }
 --- a/kit/w64/draw.h
 +++ b/kit/w64/draw.h
+@@ -56,3 +56,3 @@
+ static gobj *g_stock[20];
+-gobj *w64_stock(int i) { if (i < 0 || i > 19) return 0; if (!g_stock[i]) { gobj *o; static const uint32_t c[6] = {0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0, 0}; if (i <= 5) { o = g_one(2); o->color = c[i]; o->style = i == 5; } else if (i <= 8) { o = g_one(5); o->color = i == 6 ? 0xffffff : 0; o->style = i == 8 ? 5 : 0; o->w = 1; } else if (i == 18) { o = g_one(2); o->style = 100; } else if (i == 19) { o = g_one(5); o->style = 100; o->w = 1; } else if (i == 15) o = g_one(3); else { static const uint16_t a[] = {'A','r','i','a','l',0}, m[] = {'M','e','n','l','o',0}; o = mkfont(-12, 400, 0, i == 16 || i == 10 || i == 11 ? m : a); } o->stock = 1; g_stock[i] = o; } return g_stock[i]; }
++gobj *w64_stock(int i) { if (i < 0 || i > 19) return 0; if (!g_stock[i]) { gobj *o; static const uint32_t c[6] = {0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0, 0}; if (i <= 5) { o = g_one(2); o->color = c[i]; o->style = i == 5; } else if (i <= 8) { o = g_one(5); o->color = i == 6 ? 0xffffff : 0; o->style = i == 8 ? 5 : 0; o->w = 1; } else if (i == 18) { o = g_one(2); o->style = 100; } else if (i == 19) { o = g_one(5); o->style = 100; o->w = 1; } else if (i == 15) o = g_one(3); else { static const uint16_t a[] = {'A','r','i','a','l',0}, m[] = {'M','e','n','l','o',0}; o = mkfont(-12 * w64_ui_scale, 400, 0, i == 16 || i == 10 || i == 11 ? m : a); } o->stock = 1; g_stock[i] = o; } return g_stock[i]; }
+ gobj *w64_uifont(void) { return w64_stock(17); }
+@@ -97,3 +97,3 @@
+ G(SetBrushOrgEx, int, gdc *d, int x, int y, int32_t *o) { if (o) o[0] = o[1] = 0; return 1; }
+-G(GetDeviceCaps, int, void *d, int i) { return i == 88 || i == 90 ? 96 : i == 12 ? 32 : i == 14 ? 1 : i == 24 ? -1 : i == 38 ? 0x7e99 : i == 116 ? 60 : i == 8 || i == 118 ? (int)w64_screen().width : i == 10 || i == 117 ? (int)w64_screen().height : i == 4 ? 500 : i == 6 ? 300 : 0; }
++G(GetDeviceCaps, int, void *d, int i) { return i == 88 || i == 90 ? 96 * w64_ui_scale : i == 12 ? 32 : i == 14 ? 1 : i == 24 ? -1 : i == 38 ? 0x7e99 : i == 116 ? 60 : i == 8 || i == 118 ? (int)w64_screen().width : i == 10 || i == 117 ? (int)w64_screen().height : i == 4 ? 500 : i == 6 ? 300 : 0; }
+ #define GS(n, F, T) G(Set##n, T, gdc *d, T v) { if (!OK(d)) return 0; T o = d->F; d->F = v; return o; } G(Get##n, T, gdc *d) { return OK(d) ? d->F : 0; }
+@@ -126,9 +126,9 @@
+ int w64_rop_fill(gdc *d, int x, int y, int w, int h, gobj *br, uint32_t rop) { tgt t; if (!tg(d, &t)) return 0; if (OK(br) && br->kind == 2 && br->style == 1 && (rop == 0xf00021)) return 1; if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } x += DX(d); y += DY(d); uint32_t solid = OK(br) && br->kind == 2 && br->style != 3 && br->style < 10 ? brpix(d, br, 0, 0) : 0; int fast = rop == 0xf00021 && t.real->bpp == 32 && OK(br) && br->kind == 2 && (br->style == 0 || br->style == 100); if (rop == 0xf00021 && OK(br) && br->style == 100) { solid = bgr(d->dcb); fast = t.real->bpp == 32; }
+-    PIECES(d, t, x, y, x + w, y + h) for (int Y = cy0; Y < cy1; Y++) { if (fast) { uint32_t *q = (uint32_t *)(t.real->bits + (size_t)t.real->stride * (t.real->h > 0 ? t.real->h - 1 - Y : Y)); for (int X = cx0; X < cx1; X++) q[X] = solid | 0xff000000; } else for (int X = cx0; X < cx1; X++) setpix(t.real, X, Y, rop3(rop, brpix(d, br, X, Y), 0, pix(t.real, X, Y))); } } return 1; }
++    PIECES(d, t, x, y, x + w, y + h) for (int Y = cy0; Y < cy1; Y++) { if (fast) { uint32_t *q = (uint32_t *)(t.real->bits + (size_t)t.real->stride * (t.real->h > 0 ? t.real->h - 1 - Y : Y)); for (int X = cx0; X < cx1; X++) q[X] = solid | 0xff000000; } else for (int X = cx0; X < cx1; X++) setpix(t.real, X, Y, rop3(rop, brpix(d, br, X, Y), 0, pix(t.real, X, Y)) | (t.real->alpha_dc ? 0xff000000u : 0)); } } return 1; }
+ static int blit(gdc *d, int x, int y, int w, int h, gdc *sd, const gobj *b, int sx, int sy, int sw, int sh, uint32_t op) { tgt t; if (!tg(d, &t) || !b) return 0; if (!w || !h || !sw || !sh) return 1; int bx = x + DX(d), by = y + DY(d), fx = 0, fy = 0; if (w < 0) { bx += w; w = -w; fx = 1; } if (h < 0) { by += h; h = -h; fy = 1; } if (sw < 0) { sx += sw; sw = -sw; fx ^= 1; } if (sh < 0) { sy += sh; sh = -sh; fy ^= 1; }
+-    gobj *copy = 0; if (b == t.real || b->bits == t.real->bits) { copy = bmp(sw, -sh, 32); for (int v = 0; v < sh; v++) for (int u = 0; u < sw; u++) ((uint32_t *)copy->bits)[(size_t)v * sw + u] = pix(b, sx + u, sy + v); b = copy; sx = sy = 0; }
+-    int mono = b->bpp == 1 && t.real->bpp != 1, tomono = b->bpp != 1 && t.real->bpp == 1; uint32_t fg = bgr(d->text), bg = bgr(d->bk), key = sd ? bgr(sd->bk) : 0xffffff; int one = w == sw && h == sh && !fx && !fy, fast = one && op == 0xcc0020 && b->bpp == 32 && t.real->bpp == 32;
++    gobj *copy = 0; if (b == t.real || b->bits == t.real->bits) { copy = bmp(sw, -sh, 32); if (!copy || !copy->bits) { if (copy) w_gdi32_DeleteObject(copy); return 0; } copy->alpha_dc = b->alpha_dc; for (int v = 0; v < sh; v++) for (int u = 0; u < sw; u++) ((uint32_t *)copy->bits)[(size_t)v * sw + u] = pix(b, sx + u, sy + v); b = copy; sx = sy = 0; }
++    int mono = b->bpp == 1 && t.real->bpp != 1, tomono = b->bpp != 1 && t.real->bpp == 1; uint32_t fg = bgr(d->text), bg = bgr(d->bk), key = sd ? bgr(sd->bk) : 0xffffff; int one = w == sw && h == sh && !fx && !fy, fast = one && op == 0xcc0020 && b->bpp == 32 && t.real->bpp == 32 && (!t.real->alpha_dc || b->alpha_dc);
+     PIECES(d, t, bx, by, bx + w, by + h) for (int Y = cy0; Y < cy1; Y++) { int v = Y - by; if (fy) v = h - 1 - v; int SY = sy + (one ? v : (int)((int64_t)v * sh / h)); if (fast && SY >= 0 && SY < abs(b->h)) { uint32_t *q = (uint32_t *)(t.real->bits + (size_t)t.real->stride * (t.real->h > 0 ? t.real->h - 1 - Y : Y)); const uint32_t *s = (const uint32_t *)(b->bits + (size_t)b->stride * (b->h > 0 ? b->h - 1 - SY : SY)); int a = cx0, z = cx1; if (sx + a - bx < 0) a = bx - sx; if (sx + z - bx > b->w) z = b->w - sx + bx; if (z > a) memcpy(q + a, s + sx + a - bx, 4 * (z - a)); continue; }
+-        for (int X = cx0; X < cx1; X++) { int u = X - bx; if (fx) u = w - 1 - u; int SX = sx + (one ? u : (int)((int64_t)u * sw / w)); uint32_t s = pix(b, SX, SY); if (mono) s = (s & 0xffffff) == (b->pal[1] & 0xffffff) ? bg : fg; else if (tomono) s = (s & 0xffffff) == key ? 0xffffff : 0; setpix(t.real, X, Y, op == 0xcc0020 ? s : rop3(op, (op >> 16 & 15) != (op >> 20 & 15) ? brpix(d, d->br, X, Y) : 0, s, pix(t.real, X, Y))); } } }
+-    if (copy) { free(copy->bits); free(copy); } return 1; }
++        for (int X = cx0; X < cx1; X++) { int u = X - bx; if (fx) u = w - 1 - u; int SX = sx + (one ? u : (int)((int64_t)u * sw / w)); uint32_t s = pix(b, SX, SY); if (mono) s = (s & 0xffffff) == (b->pal[1] & 0xffffff) ? bg : fg; else if (tomono) s = (s & 0xffffff) == key ? 0xffffff : 0; uint32_t result = op == 0xcc0020 ? s : rop3(op, (op >> 16 & 15) != (op >> 20 & 15) ? brpix(d, d->br, X, Y) : 0, s, pix(t.real, X, Y)); if (t.real->alpha_dc && (op != 0xcc0020 || !b->alpha_dc)) result |= 0xff000000u; setpix(t.real, X, Y, result); } } }
++    if (copy) w_gdi32_DeleteObject(copy); return 1; }
+ int w64_screen_pixels(uint32_t **px, int *W, int *H);
+@@ -178,3 +178,3 @@
+     const char *sd = getenv("W64_SHOT"); if (sd && (n % 60 == 0 || getenv("W64_SHOT_ALL") || (n < 60 && W > 300))) { char p[1100]; if (getenv("W64_SHOT_ALL")) snprintf(p, 1100, "%s.%d", sd, i); else snprintf(p, 1100, "%s", sd); FILE *f = fopen(p, "wb"); if (f) { fwrite(g_srf[i].px, 4, (size_t)W * H, f); fclose(f); } snprintf(p + strlen(p), 8, ".size"); if ((f = fopen(p, "w"))) { fprintf(f, "%d %d\n", W, H); fclose(f); } } } }
+-static int srf(void *w) { NSView *vw = w64_view(w); if (!vw) return -1; void w64_client_size(void *, int *, int *); int W = 0, H = 0, f = -1; w64_client_size(w, &W, &H); for (int i = 0; i < 128; i++) { if (g_srf[i].w == w) { f = i; break; } if (!g_srf[i].w && f < 0) f = i; } if (f < 0 || W < 1 || H < 1) return -1; if (g_srf[f].w != w || g_srf[f].W != W || g_srf[f].H != H) { uint32_t *n = calloc((size_t)W * H, 4); if (g_srf[f].w == w && g_srf[f].px) for (int y = 0; y < H && y < g_srf[f].H; y++) memcpy(n + (size_t)y * W, g_srf[f].px + (size_t)y * g_srf[f].W, 4 * (W < g_srf[f].W ? W : g_srf[f].W)); free(g_srf[f].px); if (g_srf[f].w != w) g_srf[f].n = 0; g_srf[f].px = n; g_srf[f].w = w; g_srf[f].W = W; g_srf[f].H = H; } return f; }
++static int srf(void *w) { NSView *vw = w64_view(w); if (!vw) return -1; void w64_client_size(void *, int *, int *); int W = 0, H = 0, f = -1; w64_client_size(w, &W, &H); for (int i = 0; i < 128; i++) { if (g_srf[i].w == w) { f = i; break; } if (!g_srf[i].w && f < 0) f = i; } if (f < 0 || W < 1 || H < 1) return -1; if (g_srf[f].w != w || g_srf[f].W != W || g_srf[f].H != H) { uint32_t *n = calloc((size_t)W * H, 4); if (!n) return -1; if (g_srf[f].w == w && g_srf[f].px) for (int y = 0; y < H && y < g_srf[f].H; y++) memcpy(n + (size_t)y * W, g_srf[f].px + (size_t)y * g_srf[f].W, 4 * (W < g_srf[f].W ? W : g_srf[f].W)); free(g_srf[f].px); if (g_srf[f].w != w) g_srf[f].n = 0; g_srf[f].px = n; g_srf[f].w = w; g_srf[f].W = W; g_srf[f].H = H; } return f; }
+ int w64_surface(void *w, uint32_t **px, int *W, int *H) { int i = srf(w); if (i < 0) return 0; *px = g_srf[i].px; *W = g_srf[i].W; *H = g_srf[i].H; return 1; }
+@@ -185,3 +185,3 @@
+ /* ---- lines, shapes and text on Core Graphics */
+-static CGContextRef cg(gdc *d, tgt *t) { gobj *b = t->real; if (b->bpp != 32) return 0; int H = abs(b->h); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(b->bits, b->w, H, 8, b->stride, cs, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little); CGColorSpaceRelease(cs); if (!c) return 0; if (b->h < 0) { CGContextTranslateCTM(c, 0, H); CGContextScaleCTM(c, 1, -1); } if (d->eff) { CGRect *q = malloc(sizeof *q * (d->eff->nr + 1)); for (int i = 0; i < d->eff->nr; i++) { int32_t *r = d->eff->rr + 4 * i; q[i] = CGRectMake(r[0], r[1], r[2] - r[0], r[3] - r[1]); } if (d->eff->nr) CGContextClipToRects(c, q, d->eff->nr); else CGContextClipToRect(c, CGRectZero); free(q); } CGContextTranslateCTM(c, DX(d), DY(d)); return c; }
++static CGContextRef cg(gdc *d, tgt *t) { gobj *b = t->real; if (b->bpp != 32) return 0; int H = abs(b->h); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(b->bits, b->w, H, 8, b->stride, cs, (b->alpha_dc ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst) | kCGBitmapByteOrder32Little); CGColorSpaceRelease(cs); if (!c) return 0; if (b->h < 0) { CGContextTranslateCTM(c, 0, H); CGContextScaleCTM(c, 1, -1); } if (d->eff) { CGRect *q = malloc(sizeof *q * (d->eff->nr + 1)); if (!q) { CGContextRelease(c); return 0; } for (int i = 0; i < d->eff->nr; i++) { int32_t *r = d->eff->rr + 4 * i; q[i] = CGRectMake(r[0], r[1], r[2] - r[0], r[3] - r[1]); } if (d->eff->nr) CGContextClipToRects(c, q, d->eff->nr); else CGContextClipToRect(c, CGRectZero); free(q); } CGContextTranslateCTM(c, DX(d), DY(d)); return c; }
+ static uint32_t pencol(gdc *d) { gobj *p = d->pen; return p->style == 100 ? d->dcp : p->color; }
 @@ -232,5 +232,4 @@
  W64(user32, CreateIconIndirect, void *, const uint8_t *p) { gobj *m, *c; memcpy(&m, p + 16, 8); memcpy(&c, p + 24, 8); if (!OK(c)) c = m; if (!OK(c)) return 0; gobj *o = g_one(8); o->w = c->w; o->h = abs(c->h); o->px = calloc(o->w * o->h, 4); int any = 0; for (int i = 0; i < o->w * o->h; i++) { uint32_t v = pix(c, i % o->w, i / o->w); o->px[i] = v; if (c->bpp == 32 && v >> 24) any = 1; } if (!any) for (int i = 0; i < o->w * o->h; i++) o->px[i] = (o->px[i] & 0xffffff) | (OK(m) && m != c && pix(m, i % o->w, i / o->w) ? 0 : 0xff000000); return o; }
 -W64(user32, CopyIcon, void *, gobj *i) { return i; }
@@ -39,12 +81,171 @@
 +#include "stockicon.h"
 +W64(user32, CopyImage, void *, gobj *b, uint32_t t, int x, int y, uint32_t f) { if (!OK(b)) return b; if (b->kind == 8) return copy_icon(b,x,y); if (b->kind != 1) return 0; gobj *o = bmp(x ? x : b->w, y ? -y : b->h, f & 0x2000 ? 32 : b->bpp); memcpy(o->pal, b->pal, 1024); for (int v = 0; v < abs(o->h); v++) for (int u = 0; u < o->w; u++) setpix(o, u, v, pix(b, u * b->w / o->w, v * abs(b->h) / abs(o->h))); return o; }
  gobj *w64_bitmap_dib(const uint8_t *bi, uint32_t n, uint32_t u) { gobj q = dib(0, bi, 0); uint32_t used; memcpy(&used, bi + 32, 4); q.bits = (uint8_t *)bi + palat(bi) + (q.bpp <= 8 ? 4 * (used ? used : 1u << q.bpp) : 0); gobj *o = bmp(q.w, u ? -abs(q.h) : -abs(q.h), u || q.bpp != 1 ? 32 : 1); for (int y = 0; y < abs(q.h); y++) for (int x = 0; x < q.w; x++) setpix(o, x, y, pix(&q, x, y)); return o; }
+--- a/kit/w64/font.m
++++ b/kit/w64/font.m
+@@ -15,3 +15,3 @@
+     CTFontRef c = (CTFontRef)f; double a = CTFontGetAscent(c) / 100, d = CTFontGetDescent(c) / 100; double em = height < 0 ? -height : height > 0 ? height / (a + d) : 12; CTFontRef r = CTFontCreateCopyWithAttributes(c, em, NULL, NULL); o->ct = (void *)r; o->em = em; o->asc = ceil(a * em); o->desc = ceil(d * em); o->lead = CTFontGetLeading(r); return o; } }
+-static gobj *cur(gdc *d) { static gobj *def; if (!def) { static const uint16_t a[] = {'A', 'r', 'i', 'a', 'l', 0}; def = mkfont(-12, 400, 0, a); } return d && d->font ? d->font : def; }
++static gobj *cur(gdc *d) { static gobj *def; if (!def) { static const uint16_t a[] = {'A', 'r', 'i', 'a', 'l', 0}; def = mkfont(-12 * w64_ui_scale, 400, 0, a); } return d && d->font ? d->font : def; }
+ /* fonts a program carries (in its resources or beside it): registered for this process, then found by family name
+--- a/kit/w64/gap.c
++++ b/kit/w64/gap.c
+@@ -313,3 +313,3 @@
+ W64(SHCORE, SetProcessDpiAwareness, uint32_t, int v) { return 0; }
+-W64(SHCORE, GetDpiForMonitor, uint32_t, void *m, int t, uint32_t *x, uint32_t *y) { if (x) *x = 96; if (y) *y = 96; return 0; }
++W64(SHCORE, GetDpiForMonitor, uint32_t, void *m, int t, uint32_t *x, uint32_t *y) { if (x) *x = 96 * w64_ui_scale; if (y) *y = 96 * w64_ui_scale; return 0; }
+ W64(SHCORE, GetProcessDpiAwareness, uint32_t, void *p, int *v) { if (v) *v = 1; return 0; }
+--- a/kit/w64/gdi.h
++++ b/kit/w64/gdi.h
+@@ -3,3 +3,3 @@
+ typedef struct gobj { int kind, w, h, bpp, stride, own; uint8_t *bits; uint32_t pal[256], color; void *ct; float em, asc, desc, lead; int weight, italic, height; uint16_t face[32];
+-    int stock, style, nr, hotx, hoty; struct gobj *pat; int32_t *rr; uint32_t *px; int under; } gobj;
++    int stock, style, nr, hotx, hoty; struct gobj *pat; int32_t *rr; uint32_t *px; int under; int alpha_dc; } gobj;
+ typedef struct gdc { int kind; void *win; gobj *bmp, *br; uint32_t text, bk; int bkmode, align; gobj *font; int x, y;
+--- a/kit/w64/gdip.m
++++ b/kit/w64/gdip.m
+@@ -308,3 +308,4 @@
+ static float unit_px(int u, float dpi) { switch (u) { case 3: return dpi / 72; case 4: return dpi; case 5: return dpi / 300; case 6: return dpi / 25.4f; default: return 1; } }
+-static float pagef(gg *g) { return unit_px(g->unit, 96) * g->scale; }
++static float graphics_dpi(gg *g) { return g && g->img ? g->img->dpx : 96 * w64_ui_scale; }
++static float pagef(gg *g) { return unit_px(g->unit, graphics_dpi(g)) * g->scale; }
+ static CGAffineTransform devxf(gg *g) { float s = pagef(g); return CGAffineTransformConcat(g->world, CGAffineTransformMakeScale(s, s)); }
+@@ -330,2 +331,3 @@
+     CGRect raw = CGRectMake(bx - ox, ch - (by - oy) - bh, bw, bh);   /* the area in the context's own (bottom-up) space */
++    uint8_t *mask_storage=NULL;
+     CGContextClipToRect(c, raw);
+@@ -333,2 +335,3 @@
+         uint8_t *m = g->clip && g->clip->t != 1 ? reg_cov(g->clip, bx, by, bw, bh) : 0, *e = extra && extra->t != 1 ? reg_cov(extra, bx, by, bw, bh) : 0;
++        if ((g->clip && g->clip->t != 1 && !m) || (extra && extra->t != 1 && !e)) { free(m); free(e); CGContextRelease(c); free(buf); return; }
+         if (m && e) for (size_t i = 0; i < (size_t)bw * bh; i++) m[i] = m[i] && e[i] ? 255 : 0; if (!m) { m = e; e = 0; } free(e);
+@@ -336,3 +339,3 @@
+         CGImageRef mi = CGImageCreate(bw, bh, 8, 8, bw, gs, kCGImageAlphaNone, pv, 0, false, kCGRenderingIntentDefault);
+-        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); free(m);
++        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); mask_storage=m;
+     }
+@@ -345,3 +348,3 @@
+     fn(c);
+-    CGContextRelease(c);
++    CGContextRelease(c); free(mask_storage);
+     if (g->img) { img_push(g->img); return; }
+@@ -465,6 +468,8 @@
+     if (g->dc) { *o = g->dc; return Ok; }
+-    /* an image's Graphics: a memory DC over a copy of the pixels, written back by ReleaseDC */
++    if (g->hdc) return ObjectBusy;
++    /* Image-backed GDI uses premultiplied BGRA, preserving untouched alpha and antialiased GDI text. */
+     WINAPI64 gdc *(*cc)(gdc *) = wfn("gdi32.dll", "CreateCompatibleDC"); WINAPI64 void *(*so)(gdc *, void *) = wfn("gdi32.dll", "SelectObject");
+-    if (!cc || !so) return NotImplemented; gimg *m = g->img; img_pull(m); gobj *b = w64_new_bitmap(m->w, m->h); if (!b || !b->bits) return OutOfMemory;
+-    for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v = unpm(m->px[(size_t)y * m->w + x]); memcpy(b->bits + (size_t)y * b->stride + 4 * x, &v, 4); }
++    if (!cc || !so) return NotImplemented; gimg *m = g->img; if (!m) return InvalidParameter; img_pull(m); gobj *b = w64_new_bitmap(m->w, m->h); if (!b || !b->bits) return OutOfMemory;
++    b->alpha_dc = !!(m->fmt & 0x40000);
++    for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v = m->px[(size_t)y * m->w + x]; if (!b->alpha_dc) v = unpm(v); memcpy(b->bits + (size_t)y * b->stride + 4 * x, &v, 4); }
+     gdc *d = GCALL(gdc *, cc, 1, (gdc *)0); GCALL(void *, so, 2, d, (void *)b); g->hdc = d; g->hbmp = b; *o = d; return Ok; }
+@@ -472,3 +477,3 @@
+     if (g->hdc && d == g->hdc) { gimg *m = g->img; gobj *b = g->hbmp;
+-        for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v; memcpy(&v, b->bits + (size_t)y * b->stride + 4 * x, 4); m->px[(size_t)y * m->w + x] = v | 0xff000000u; }
++        for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v; memcpy(&v, b->bits + (size_t)y * b->stride + 4 * x, 4); m->px[(size_t)y * m->w + x] = b->alpha_dc ? v : v | 0xff000000u; }
+         img_push(m); WINAPI64 int (*dd)(gdc *) = wfn("gdi32.dll", "DeleteDC"); WINAPI64 int (*dob)(void *) = wfn("gdi32.dll", "DeleteObject");
+@@ -486,4 +491,4 @@
+ W64(gdiplus, GdipGetRenderingOrigin, int, gg *g, int *x, int *y) { CHK(g, K_G); if (x) *x = g->origin.x; if (y) *y = g->origin.y; return Ok; }
+-W64(gdiplus, GdipGetDpiX, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpx : 96; return Ok; }
+-W64(gdiplus, GdipGetDpiY, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpy : 96; return Ok; }
++W64(gdiplus, GdipGetDpiX, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = graphics_dpi(g); return Ok; }
++W64(gdiplus, GdipGetDpiY, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpy : 96 * w64_ui_scale; return Ok; }
+ W64(gdiplus, GdipSetPageUnit, int, gg *g, int u) { CHK(g, K_G); if (u < 1 || u > 6) return InvalidParameter; g->unit = u; return Ok; }
+@@ -903,3 +908,3 @@
+     m->rawfmt = RAW_MEMBMP; m->flags = (fmt & 0x40000) ? 0x2 : 0; *o = m; return Ok; }
+-W64(gdiplus, GdipCreateBitmapFromGraphics, int, int w, int h, gg *g, gimg **o) { int r = w_gdiplus_GdipCreateBitmapFromScan0(w, h, 0, FPA, 0, o); if (!r && g && g->kind == K_G && g->img) { (*o)->dpx = g->img->dpx; (*o)->dpy = g->img->dpy; } return r; }
++W64(gdiplus, GdipCreateBitmapFromGraphics, int, int w, int h, gg *g, gimg **o) { int r = w_gdiplus_GdipCreateBitmapFromScan0(w, h, 0, FPA, 0, o); if (!r && g && g->kind == K_G) { (*o)->dpx = graphics_dpi(g); (*o)->dpy = g->img ? g->img->dpy : graphics_dpi(g); } return r; }
+ W64(gdiplus, GdipLoadImageFromStream, int, void *st, gimg **o) { OUT(o); CFDataRef d = read_stream(st); if (!d) return InvalidParameter; *o = img_decode(d); CFRelease(d); return *o ? Ok : OutOfMemory; }
+@@ -1076,2 +1081,15 @@
+     if (W <= 0 || H <= 0) { if (src != m) img_free(src); return Ok; }
++    /* WinForms PictureBox -> buffered memory DC. Copy the original pixels
++       at 1:1, including the intersection with the graphics clip. */
++    if(g->dc && !g->img && !ia && !g->comp && X==0 && Y==0 && W==src->w && H==src->h &&
++       sx==0 && sy==0 && sw==W && sh==H && p0.x==0 && p0.y==0 && p1.x==W && p1.y==0 &&
++       p2.x==0 && p2.y==H && CGAffineTransformIsIdentity(devxf(g))) {
++        uint32_t *pixels=malloc((size_t)W*H*4);
++        if(!pixels) return OutOfMemory;
++        uint8_t *mask=g->clip && g->clip->t!=1 ? reg_cov(g->clip,0,0,W,H):NULL;
++        if(g->clip && g->clip->t!=1 && !mask) { free(pixels); return OutOfMemory; }
++        for(size_t i=0;i<(size_t)W*H;i++) pixels[i]=mask && !mask[i] ? 0 : unpm(src->px[i]);
++        w64_argb(g->dc,0,0,W,H,pixels,W,H,0);
++        free(mask); free(pixels); return Ok;
++    }
+     CGImageRef all = cgimg(src, 0), im = CGImageCreateWithImageInRect(all, CGRectMake(X, Y, W, H)); CGImageRelease(all);
+@@ -1153,3 +1171,3 @@
+ W64(gdiplus, GdipGetFontHeightGivenDPI, int, gfont *f, float dpi, float *h) { CHK(f, K_FONT); OUT(h); *h = line_px(f, dpi); return Ok; }
+-W64(gdiplus, GdipGetFontHeight, int, gfont *f, gg *g, float *h) { CHK(f, K_FONT); OUT(h); float px = line_px(f, 96); *h = g && g->kind == K_G ? px / pagef(g) : px; return Ok; }
++W64(gdiplus, GdipGetFontHeight, int, gfont *f, gg *g, float *h) { CHK(f, K_FONT); OUT(h); float px = line_px(f, graphics_dpi(g)); *h = g && g->kind == K_G ? px / pagef(g) : px; return Ok; }
+ /* LOGFONT (W: 92 bytes, A: 60): height, width, escapement, orientation, weight, italic, underline, strikeout, charset,
+@@ -1167,3 +1185,3 @@
+     if (g) { lf[20] = g->italic; lf[21] = g->under; memcpy(lf + 28, g->face, 64); } *o = from_lf(lf, 1); return Ok; }
+-W64(gdiplus, GdipGetLogFontW, int, gfont *f, gg *g, uint8_t *lf) { CHK(f, K_FONT); OUT(lf); memset(lf, 0, 92); float dpi = g && g->kind == K_G && g->img ? g->img->dpy : 96;
++W64(gdiplus, GdipGetLogFontW, int, gfont *f, gg *g, uint8_t *lf) { CHK(f, K_FONT); OUT(lf); memset(lf, 0, 92); float dpi = graphics_dpi(g);
+     int32_t h = -(int32_t)lroundf(em_px(f, dpi)), wt = f->style & 1 ? 700 : 400; memcpy(lf, &h, 4); memcpy(lf + 16, &wt, 4);
+@@ -1203,3 +1221,3 @@
+     L->shown = CFStringCreateWithCharacters(0, t, k); free(t);
+-    L->em = em_px(f, 96) / (g ? pagef(g) : 1); L->font = ctfont(f->fam->name, f->style, L->em);
++    L->em = em_px(f, graphics_dpi(g)) / (g ? pagef(g) : 1); L->font = ctfont(f->fam->name, f->style, L->em);
+     L->asc = CTFontGetAscent(L->font); L->desc = CTFontGetDescent(L->font); L->lh = ceil(L->asc + L->desc + CTFontGetLeading(L->font));
+--- a/kit/w64/managed.c
++++ b/kit/w64/managed.c
+@@ -29,2 +29,4 @@
+ #include <mach-o/dyld.h>
++#include <copyfile.h>
++#include <errno.h>
+ const char *w64_winpath(const char *m, char *o, size_t n);
+@@ -37,10 +39,30 @@
+     if ((a = strstr(r, ".app/Contents/MacOS/"))) {
+-        char rf[2200], line[1500] = ""; snprintf(rf, sizeof rf, "%.*s.app/Contents/Resources/daisy-root", (int)(a - r), r);
+-        FILE *f = fopen(rf, "r"); if (f) { if (!fgets(line, sizeof line, f)) line[0] = 0; fclose(f); } line[strcspn(line, "\n")] = 0;
+-        if (line[0]) { snprintf(p, sizeof p, "%s/data", line); setenv("W64_ROOT", p, 1); return; }
+-        *a = 0; char *s = strrchr(r, '/'); if (s) { strcpy(s, "/data"); setenv("W64_ROOT", r, 1); } return; }
++        /* Keep the signed app read-only, with data independent of DAISY. */
++        const char *home=getenv("HOME");
++        char source[2300], dest[2300];
++        if(!home || snprintf(p,sizeof p,"%s/Library/Application Support/Flowgorithm-ARM64",home)>=sizeof p-6) exit(1);
++        if(mkdir(p,0700) && errno!=EEXIST) { perror(p); exit(1); }
++        strcat(p,"/data");
++        if(mkdir(p,0700) && errno!=EEXIST) { perror(p); exit(1); }
++        snprintf(source,sizeof source,"%.*s.app/Contents/Resources/Flowgorithm.exe",(int)(a-r),r);
++        snprintf(dest,sizeof dest,"%s/Flowgorithm.exe",p);
++        if(access(dest,F_OK) && copyfile(source,dest,NULL,COPYFILE_DATA|COPYFILE_EXCL) && errno!=EEXIST) {
++            perror("Flowgorithm version resource"); exit(1);
++        }
++        setenv("W64_ROOT",p,1); return;
++    }
+     char *s = strrchr(r, '/'); if (s) { *s = 0; setenv("W64_ROOT", r, 1); }
+ }
++int w64_ui_scale = 1;
++void w64_init_ui_scale(void);
+ int main(int argc, char **argv) {
++    w64_init_ui_scale();
+     root();
++    const char *rootdir=getenv("W64_ROOT");
++    if(rootdir && !getenv("FLOW_STDERR")) {
++        char logpath[2200];
++        snprintf(logpath,sizeof logpath,"%s/../Flowgorithm.log",rootdir);
++        FILE *log=fopen(logpath,"w");
++        if(log) { dup2(fileno(log),2); fclose(log); }
++    }
+     if (daisy_net_sub[0] && !getenv("W64_SUB")) setenv("W64_SUB", daisy_net_sub, 1);
 --- a/kit/w64/menu.h
 +++ b/kit/w64/menu.h
 @@ -30,3 +30,2 @@
  U(LookupIconIdFromDirectoryEx, int, const uint8_t *g, int ic, int x, int y, uint32_t f) { int cnt = *(uint16_t *)(g + 4); return cnt ? *(uint16_t *)(g + 6 + 12) : 0; }
 -W64(shell32, ExtractIconExW, uint32_t, const uint16_t *f, int i, void **l, void **s, uint32_t n) { return 0; }
  /* ---- cursors */
+@@ -96,3 +95,3 @@
+ static void minit(w64win *w, hm *m, int ix) { wsend(w, 0x117, (uint64_t)m, ix); for (int k = 0; k < m->n; k++) if (m->i[k].sub) minit(w, m->i[k].sub, k); }
+-static int track(void *h, uint32_t f, int x, int y, void *wh) { hm *m = M(h); w64win *w = W(wh); if (!m || !w) return 0; wsend(w, 0x211, 1, 0); minit(w, m, 0); w64_surface_flush(); __block int r = 0; double H = w64_screen().height; on_main(^{ @autoreleasepool { W64Pick *p = [W64Pick new]; W64Menu *n = [[W64Menu alloc] initWithTitle:@""]; n.autoenablesItems = NO; n->m = m; n->w = w; n->pk = p; n.delegate = n; mbuild(n, m, w, p); [n popUpMenuPositioningItem:nil atLocation:NSMakePoint(x, H - y) inView:nil]; r = p->pk; } }); if (!W(w)) return 0; wsend(w, 0x212, 1, 0); if (f & 0x100) return r; if (r) post(w, 0x111, (uint16_t)r, 0); return r != 0; }
++static int track(void *h, uint32_t f, int x, int y, void *wh) { hm *m = M(h); w64win *w = W(wh); if (!m || !w) return 0; wsend(w, 0x211, 1, 0); minit(w, m, 0); w64_surface_flush(); __block int r = 0; double H = w64_screen().height; on_main(^{ @autoreleasepool { W64Pick *p = [W64Pick new]; W64Menu *n = [[W64Menu alloc] initWithTitle:@""]; n.autoenablesItems = NO; n->m = m; n->w = w; n->pk = p; n.delegate = n; mbuild(n, m, w, p); [n popUpMenuPositioningItem:nil atLocation:NSMakePoint((double)x / w64_ui_scale, (H - y) / w64_ui_scale) inView:nil]; r = p->pk; } }); if (!W(w)) return 0; wsend(w, 0x212, 1, 0); if (f & 0x100) return r; if (r) post(w, 0x111, (uint16_t)r, 0); return r != 0; }
+ U(TrackPopupMenu, int, void *m, uint32_t f, int x, int y, int z, void *w, void *r) { return track(m, f, x, y, w); }
+@@ -264,3 +263,3 @@
+ U(SendInput, uint32_t, uint32_t n, void *p, int s) { return w64_sendinput(n, p, s); } U(mouse_event, void, uint32_t f, uint32_t x, uint32_t y, uint32_t d, uint64_t e) { inject_mouse((int32_t)x, (int32_t)y, d, f); } U(keybd_event, void, uint8_t k, uint8_t s, uint32_t f, uint64_t e) { inject_key(k, s, f); }
+-U(GetMessagePos, uint32_t, void) { if (g_tcur_on) return (uint32_t)(uint16_t)g_tcur[1] << 16 | (uint16_t)g_tcur[0]; NSPoint m = [NSEvent mouseLocation]; return ((uint32_t)(uint16_t)(w64_screen().height - m.y)) << 16 | (uint16_t)m.x; }
++U(GetMessagePos, uint32_t, void) { if (g_tcur_on) return (uint32_t)(uint16_t)g_tcur[1] << 16 | (uint16_t)g_tcur[0]; NSPoint m = [NSEvent mouseLocation]; return ((uint32_t)(uint16_t)(w64_screen().height - m.y * w64_ui_scale)) << 16 | (uint16_t)(m.x * w64_ui_scale); }
+ U(CloseWindow, int, void *h) { return w_user32_ShowWindow(h, 6); } U(OpenIcon, int, void *h) { return w_user32_ShowWindow(h, 9); } U(GetShellWindow, void *, void) { return 0; } U(IsMenuChar, int, void) { return 0; } U(DragDetect, int, void *w, uint64_t p) { return 0; } U(GetKeyNameTextW, int, int l, uint16_t *o, int n) { uint32_t sc = l >> 16 & 255; int v = 0; for (int i = 0; i < 128; i++) if ((km[i][1] & 0xff) == sc) v = km[i][0]; if (n > 1 && v > 32 && v < 127) { o[0] = v; o[1] = 0; return 1; } if (n) o[0] = 0; return 0; }
 @@ -272,6 +271,18 @@
  static NSArray *filepanel(int save, int multi, int folder, NSString *title, NSURL *dir, NSString *name) { __block NSArray *out = nil; w64_surface_flush(); on_main(^{ if (save) { NSSavePanel *s = [NSSavePanel savePanel]; if (title) s.message = title; if (dir) s.directoryURL = dir; if (name) s.nameFieldStringValue = name; s.level = NSModalPanelWindowLevel; if ([s runModal] == NSModalResponseOK) out = [@[winpath(s.URL.path)] retain]; } else { NSOpenPanel *o = [NSOpenPanel openPanel]; o.allowsMultipleSelection = multi; o.canChooseFiles = !folder; o.canChooseDirectories = folder; if (title) o.message = title; if (dir) o.directoryURL = dir; o.level = NSModalPanelWindowLevel; if ([o runModal] == NSModalResponseOK) { NSMutableArray *a = [NSMutableArray array]; for (NSURL *u in o.URLs) [a addObject:winpath(u.path)]; out = [a retain]; } } }); return out; }
 -static int ofn(uint8_t *p, int save) { uint16_t *f = P64(p, 48); int n = I32(p, 56); NSString *nm = f && f[0] ? [[ns(f) componentsSeparatedByString:@"\\"] lastObject] : nil; NSArray *a = filepanel(save, (I32(p, 96) & 0x200) != 0, 0, P64(p, 88) ? ns(P64(p, 88)) : nil, macdir(P64(p, 80)), nm); if (!a.count) return 0; NSString *u = a[0]; if ((int)u.length + 2 > n) return 0; [u getCharacters:f range:NSMakeRange(0, u.length)]; f[u.length] = 0; NSUInteger sl = [u rangeOfString:@"\\" options:NSBackwardsSearch].location; *(uint16_t *)(p + 100) = sl + 1; NSUInteger dt = [u rangeOfString:@"." options:NSBackwardsSearch].location; *(uint16_t *)(p + 102) = dt == NSNotFound || dt < sl ? 0 : dt + 1; if (a.count > 1) { uint16_t *q = f + sl; *q++ = 0; for (NSString *x in a) { NSString *l = [[x componentsSeparatedByString:@"\\"] lastObject]; if (q - f + (int)l.length + 2 > n) break; [l getCharacters:q range:NSMakeRange(0, l.length)]; q += l.length; *q++ = 0; } *q = 0; } return 1; }
@@ -233,73 +434,93 @@
 +    }
 +    return done;
 +}
---- a/kit/w64/managed.c
-+++ b/kit/w64/managed.c
-@@ -29,2 +29,4 @@
- #include <mach-o/dyld.h>
-+#include <copyfile.h>
-+#include <errno.h>
- const char *w64_winpath(const char *m, char *o, size_t n);
-@@ -37,6 +39,16 @@
-     if ((a = strstr(r, ".app/Contents/MacOS/"))) {
--        char rf[2200], line[1500] = ""; snprintf(rf, sizeof rf, "%.*s.app/Contents/Resources/daisy-root", (int)(a - r), r);
--        FILE *f = fopen(rf, "r"); if (f) { if (!fgets(line, sizeof line, f)) line[0] = 0; fclose(f); } line[strcspn(line, "\n")] = 0;
--        if (line[0]) { snprintf(p, sizeof p, "%s/data", line); setenv("W64_ROOT", p, 1); return; }
--        *a = 0; char *s = strrchr(r, '/'); if (s) { strcpy(s, "/data"); setenv("W64_ROOT", r, 1); } return; }
-+        /* Keep the signed app read-only, with data independent of DAISY. */
-+        const char *home=getenv("HOME");
-+        char source[2300], dest[2300];
-+        if(!home || snprintf(p,sizeof p,"%s/Library/Application Support/Flowgorithm-ARM64",home)>=sizeof p-6) exit(1);
-+        if(mkdir(p,0700) && errno!=EEXIST) { perror(p); exit(1); }
-+        strcat(p,"/data");
-+        if(mkdir(p,0700) && errno!=EEXIST) { perror(p); exit(1); }
-+        snprintf(source,sizeof source,"%.*s.app/Contents/Resources/Flowgorithm.exe",(int)(a-r),r);
-+        snprintf(dest,sizeof dest,"%s/Flowgorithm.exe",p);
-+        if(access(dest,F_OK) && copyfile(source,dest,NULL,COPYFILE_DATA|COPYFILE_EXCL) && errno!=EEXIST) {
-+            perror("Flowgorithm version resource"); exit(1);
-+        }
-+        setenv("W64_ROOT",p,1); return;
+--- a/kit/w64/user32.m
++++ b/kit/w64/user32.m
+@@ -84,3 +84,3 @@
+ - (void)windowDidResignKey:(id)n { memset(g_key, 0, 256); post(w, 6, 0, 0); if (![NSApp isActive]) post(w, 0x1c, 0, 0); }
+-- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = c.origin.x, y = w64_screen().height - c.origin.y - c.size.height; post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)c.size.width << 32 | (uint32_t)(int)c.size.height)); }
++- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = lround(c.origin.x * w64_ui_scale), y = lround(w64_screen().height - (c.origin.y + c.size.height) * w64_ui_scale); post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)lround(c.size.width * w64_ui_scale) << 32 | (uint32_t)(int)lround(c.size.height * w64_ui_scale))); }
+ - (void)windowDidResize:(id)n { [self moved]; }
+@@ -128,2 +128,12 @@
+ static void klay_refresh(void);   /* the keyboard layout, read here on the main thread (end of this file) */
++#ifdef DAISY_MANAGED
++void w64_init_ui_scale(void) {
++    const char *override = getenv("FLOW_UI_SCALE");
++    if (override && !strcmp(override, "1")) return;
++    if (override && !strcmp(override, "2")) { w64_ui_scale = 2; return; }
++    @autoreleasepool {
++        if ([NSScreen screens].firstObject.backingScaleFactor >= 2) w64_ui_scale = 2;
 +    }
-     char *s = strrchr(r, '/'); if (s) { *s = 0; setenv("W64_ROOT", r, 1); }
-@@ -45,2 +57,9 @@
-     root();
-+    const char *rootdir=getenv("W64_ROOT");
-+    if(rootdir && !getenv("FLOW_STDERR")) {
-+        char logpath[2200];
-+        snprintf(logpath,sizeof logpath,"%s/../Flowgorithm.log",rootdir);
-+        FILE *log=fopen(logpath,"w");
-+        if(log) { dup2(fileno(log),2); fclose(log); }
-+    }
-     if (daisy_net_sub[0] && !getenv("W64_SUB")) setenv("W64_SUB", daisy_net_sub, 1);
---- a/kit/w64/gdip.m
-+++ b/kit/w64/gdip.m
-@@ -330,2 +330,3 @@
-     CGRect raw = CGRectMake(bx - ox, ch - (by - oy) - bh, bw, bh);   /* the area in the context's own (bottom-up) space */
-+    uint8_t *mask_storage=NULL;
-     CGContextClipToRect(c, raw);
-@@ -336,3 +337,3 @@
-         CGImageRef mi = CGImageCreate(bw, bh, 8, 8, bw, gs, kCGImageAlphaNone, pv, 0, false, kCGRenderingIntentDefault);
--        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); free(m);
-+        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); mask_storage=m;
-     }
-@@ -345,3 +346,3 @@
-     fn(c);
--    CGContextRelease(c);
-+    CGContextRelease(c); free(mask_storage);
-     if (g->img) { img_push(g->img); return; }
-@@ -1076,2 +1077,15 @@
-     if (W <= 0 || H <= 0) { if (src != m) img_free(src); return Ok; }
-+    /* WinForms PictureBox -> buffered memory DC. Copy the original pixels
-+       at 1:1, including the intersection with the graphics clip. */
-+    if(g->dc && !g->img && !ia && !g->comp && X==0 && Y==0 && W==src->w && H==src->h &&
-+       sx==0 && sy==0 && sw==W && sh==H && p0.x==0 && p0.y==0 && p1.x==W && p1.y==0 &&
-+       p2.x==0 && p2.y==H && CGAffineTransformIsIdentity(devxf(g))) {
-+        uint32_t *pixels=malloc((size_t)W*H*4);
-+        if(!pixels) return OutOfMemory;
-+        uint8_t *mask=g->clip && g->clip->t!=1 ? reg_cov(g->clip,0,0,W,H):NULL;
-+        if(g->clip && g->clip->t!=1 && !mask) { free(pixels); return OutOfMemory; }
-+        for(size_t i=0;i<(size_t)W*H;i++) pixels[i]=mask && !mask[i] ? 0 : unpm(src->px[i]);
-+        w64_argb(g->dc,0,0,W,H,pixels,W,H,0);
-+        free(mask); free(pixels); return Ok;
-+    }
-     CGImageRef all = cgimg(src, 0), im = CGImageCreateWithImageInRect(all, CGRectMake(X, Y, W, H)); CGImageRelease(all);
++}
++#endif
+ static void events_until(double secs) {   /* Cocoa's events until one comes or secs pass; 0: only those waiting */
+@@ -132,3 +142,3 @@
+     while ((e = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES])) { until = nil; w64win *w = of(e.window); if (!w && !(e.window && (NSEventMaskFromType(e.type) & W64_MOUSE_EVENTS))) w = g_focus; int fwd = 1;
+-        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height;
++        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height * w64_ui_scale; p.x *= w64_ui_scale; p.y *= w64_ui_scale;
+             switch (e.type) {
+@@ -204,4 +214,4 @@
+ U(GetKeyboardState, int, uint8_t *o) { for (int i = 0; i < 256; i++) o[i] = keyst(i); return 1; }
+-U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = m.x; p[1] = w64_screen().height - m.y; return 1; }
+-U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake(x, y)); return 1; }
++U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = lround(m.x * w64_ui_scale); p[1] = lround(w64_screen().height - m.y * w64_ui_scale); return 1; }
++U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake((double)x / w64_ui_scale, (double)y / w64_ui_scale)); return 1; }
+ U(ShowCursor, int, int s) { static int c; c += s ? 1 : -1; int h = c < 0; if (h != g_hide) { g_hide = h; on_main(^{ mouse_apply(); }); } return c; }
+@@ -217,4 +227,4 @@
+     case 1: case 17: case 79: return s.height;
+-    case 2: case 3: case 9: case 10: case 20: case 21: return 17;      /* scroll bar width/height, thumb */
+-    case 11: case 12: case 13: case 14: return 32;                     /* icon, cursor */
++    case 2: case 3: case 9: case 10: case 20: case 21: return 17 * w64_ui_scale;      /* scroll bar width/height, thumb */
++    case 11: case 12: case 13: case 14: return 32 * w64_ui_scale;                     /* icon, cursor */
+     case 15: return 20;                                                /* menu bar */
+@@ -225,3 +235,3 @@
+     case 43: return 3;                                                 /* mouse buttons */
+-    case 49: case 50: return 16;                                       /* small icon */
++    case 49: case 50: return 16 * w64_ui_scale;                                       /* small icon */
+     case 54: case 55: return 19; case 71: case 72: return 13;          /* menu bar button, menu check mark */
+@@ -275,4 +285,4 @@
+ U(ToUnicode, int, uint32_t k, uint32_t s, void *st, uint16_t *o, int n, uint32_t f) { return vk_chars(k, s, st, o, n, f); }
+-static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
+-U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
++static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12 * w64_ui_scale, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
++U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25 * w64_ui_scale, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
+     /* HIGHCONTRAST {cbSize, dwFlags, scheme}: off; ANIMATIONINFO {cbSize, iMinAnimate}: on */
+@@ -377,4 +387,4 @@
+ U(SetProcessDPIAware, int, void) { return 1; }
+-U(GetDpiForWindow, uint32_t, void *w) { return 96; }
+-U(GetDpiForSystem, uint32_t, void) { return 96; }
++U(GetDpiForWindow, uint32_t, void *w) { return 96 * w64_ui_scale; }
++U(GetDpiForSystem, uint32_t, void) { return 96 * w64_ui_scale; }
+ U(MapVirtualKeyA, uint32_t, uint32_t c, uint32_t t) { return w_user32_MapVirtualKeyW(c, t); }
+--- a/kit/w64/w64.h
++++ b/kit/w64/w64.h
+@@ -4,2 +4,7 @@
+ #include <stddef.h>
++#ifdef DAISY_MANAGED
++extern int w64_ui_scale;
++#else
++#define w64_ui_scale 1
++#endif
+ #ifdef __OBJC__
+@@ -9,3 +14,3 @@
+    CoreGraphics answers from any thread. */
+-static inline CGSize w64_screen(void) { return CGDisplayBounds(CGMainDisplayID()).size; }
++static inline CGSize w64_screen(void) { CGSize size = CGDisplayBounds(CGMainDisplayID()).size; return CGSizeMake(size.width * w64_ui_scale, size.height * w64_ui_scale); }
+ #endif
+--- a/kit/w64/win.h
++++ b/kit/w64/win.h
+@@ -16 +16 @@
+-#define SBW 16
++#define SBW (16 * w64_ui_scale)
+@@ -96 +96 @@
+-    else { if (!nw || !nh) { nw = imax(nw, 1); nh = imax(nh, 1); } w->rx = nx; w->ry = ny; w->rw = nw; w->rh = nh; if (w->win && (mv || sz)) { double H = w64_screen().height; NSRect c = NSMakeRect(nx, H - ny - nh, nw, nh); on_main(^{ [w->win setFrame:[w->win frameRectForContentRect:c] display:YES]; }); } if (!(f & 4) && w->win && w->shown && !(f & 0x10)) on_main(^{ [w->win orderFront:nil]; }); }
++    else { if (!nw || !nh) { nw = imax(nw, 1); nh = imax(nh, 1); } w->rx = nx; w->ry = ny; w->rw = nw; w->rh = nh; if (w->win && (mv || sz)) { double H = w64_screen().height; NSRect c = NSMakeRect((double)nx / w64_ui_scale, (H - ny - nh) / w64_ui_scale, (double)nw / w64_ui_scale, (double)nh / w64_ui_scale); on_main(^{ [w->win setFrame:[w->win frameRectForContentRect:c] display:YES]; }); } if (!(f & 4) && w->win && w->shown && !(f & 0x10)) on_main(^{ [w->win orderFront:nil]; }); }
+@@ -142 +142 @@
+-        o->win = [[W64Win alloc] initWithContentRect:NSMakeRect(x, sf.size.height - y - h, w, h) styleMask:mask backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSMakeRect(0, 0, w, h)]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; v.layer.geometryFlipped = NO; o->win.contentView = v; o->win.releasedWhenClosed = NO; o->win.acceptsMouseMovedEvents = YES; o->win.title = o->t16 ? ns(o->t16) : @""; if (o->owner || (style & 0x80000000 && !cap)) o->win.level = ex & 8 ? NSFloatingWindowLevel : o->owner ? NSModalPanelWindowLevel - 5 : NSNormalWindowLevel; if (!cap) o->win.hasShadow = YES; W64Del *d = [W64Del new]; d->w = o; o->win.delegate = d; g_app = 1; } }); }
++        o->win = [[W64Win alloc] initWithContentRect:NSMakeRect((double)x / w64_ui_scale, sf.size.height - (double)(y + h) / w64_ui_scale, (double)w / w64_ui_scale, (double)h / w64_ui_scale) styleMask:mask backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSMakeRect(0, 0, (double)w / w64_ui_scale, (double)h / w64_ui_scale)]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; v.layer.contentsScale = w64_ui_scale; v.layer.geometryFlipped = NO; o->win.contentView = v; o->win.releasedWhenClosed = NO; o->win.acceptsMouseMovedEvents = YES; o->win.title = o->t16 ? ns(o->t16) : @""; if (o->owner || (style & 0x80000000 && !cap)) o->win.level = ex & 8 ? NSFloatingWindowLevel : o->owner ? NSModalPanelWindowLevel - 5 : NSNormalWindowLevel; if (!cap) o->win.hasShadow = YES; W64Del *d = [W64Del new]; d->w = o; o->win.delegate = d; g_app = 1; } }); }
+@@ -209 +209 @@
+-U(SetParent, void *, void *h, void *p) { w64win *w = W(h), *n = W(p); if (!w) return 0; w64win *o = w->parent; if (o == n) return o; if (o) { if (shown(w)) under(w); w64win **q = &o->kid; while (*q && *q != w) q = &(*q)->next; if (*q) *q = w->next; } else if (w->win) { on_main(^{ [w->win orderOut:nil]; }); w64_surface_gone(w); } w->parent = n; w->next = 0; if (n) { w->next = n->kid; n->kid = w; if (w->shown) w->style |= 0x10000000; invalall(w); } else { on_main(^{ if (!w->win) { w->win = [[W64Win alloc] initWithContentRect:NSMakeRect(100, 100, w->rw ? w->rw : 1, w->rh ? w->rh : 1) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSZeroRect]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; w->win.contentView = v; w->win.releasedWhenClosed = NO; w->win.acceptsMouseMovedEvents = YES; W64Del *d = [W64Del new]; d->w = w; w->win.delegate = d; } }); w->shown = 0; } return o; }
++U(SetParent, void *, void *h, void *p) { w64win *w = W(h), *n = W(p); if (!w) return 0; w64win *o = w->parent; if (o == n) return o; if (o) { if (shown(w)) under(w); w64win **q = &o->kid; while (*q && *q != w) q = &(*q)->next; if (*q) *q = w->next; } else if (w->win) { on_main(^{ [w->win orderOut:nil]; }); w64_surface_gone(w); } w->parent = n; w->next = 0; if (n) { w->next = n->kid; n->kid = w; if (w->shown) w->style |= 0x10000000; invalall(w); } else { on_main(^{ if (!w->win) { w->win = [[W64Win alloc] initWithContentRect:NSMakeRect(100, 100, w->rw ? w->rw : 1, w->rh ? w->rh : 1) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSZeroRect]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; v.layer.contentsScale = w64_ui_scale; w->win.contentView = v; w->win.releasedWhenClosed = NO; w->win.acceptsMouseMovedEvents = YES; W64Del *d = [W64Del new]; d->w = w; w->win.delegate = d; } }); w->shown = 0; } return o; }
+@@ -236 +236 @@
+-U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint(x, w64_screen().height - y) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }
++U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint((double)x / w64_ui_scale, (w64_screen().height - y) / w64_ui_scale) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }

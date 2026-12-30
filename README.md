@@ -6,6 +6,13 @@ A community compatibility build of Devin Cook's [Flowgorithm](https://www.flowgo
 
 [Download the latest release](https://github.com/4ndrr/flowgorithm-m1/releases/latest)
 
+### What's new in ARM64 build 2
+
+- Retina rendering at 192 DPI on a 2× display, with sharper editor text, charts, menus and toolbar icons.
+- Transparent statement icons in the insertion palette and properties dialogs, including antialiased edges.
+- Safer handling of temporary bitmap copies, graphics contexts and failed drawing allocations.
+- The release contains the complete standalone app and has been retested on an Apple M1.
+
 This is unofficial and provided free of charge. See [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Quick start
@@ -54,12 +61,15 @@ The following operations were tested against the built app on an Apple M1, using
 | Execute the new chart | `6 * 7` displayed **42** |
 | Verify the app signature and machine architecture | Passed; thin Mach-O ARM64 |
 | Check the saved XML against the changes | Passed |
+| Retina display at 2× with mouse hit testing | Passed in the editor and statement palette |
+| Transparent icons in the insertion palette and Output properties | Passed visually |
+| Command-O opens the macOS picker | Passed |
 
-Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, and handle destruction. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG.
+Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, and 192 DPI graphics and compatible bitmap DPI. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 
 ### Known limitations
 
-This is an experimental compatibility build. Some icons in property dialogs and the insertion palette show black backgrounds. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, Finder file associations, all commands and shortcuts, and other integrations have not been comprehensively tested. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
+This is an experimental compatibility build. The display scale is selected at launch from the primary display. Moving between Retina and non-Retina displays during a session has not been tested; relaunch to select the scale again. Some original bitmap artwork is naturally lower resolution than the Retina-rendered text and chart. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, Finder file associations, all commands and shortcuts, and other integrations have not been comprehensively tested. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
 
 ## Technical overview
 
@@ -83,7 +93,11 @@ The macOS picker returned a selection, but some WinForms paths did not acknowled
 
 ### 3. Graphics
 
-The graphics layer now retains its clip-mask storage through drawing. The rendered chart is copied to the destination device context, correcting a white canvas in the editor.
+The graphics layer retains its clip-mask storage through drawing. The rendered chart is copied to the destination device context, correcting a white canvas in the editor.
+
+Build 2 enables a high-resolution Cocoa backing surface and selects a 1× or 2× Windows drawing coordinate space at startup. Window placement, mouse coordinates, screen metrics, fonts, graphics DPI and menu positions are adjusted together. This gives the WinForms editor actual 2× raster rendering on a Retina display.
+
+GDI operations on transparent GDI+ image-backed device contexts now preserve premultiplied alpha, including untouched pixels and text antialiasing. Releasing a device context no longer makes the transparent background opaque. Self-overlapping bitmap copies also release their temporary object through the GDI handle registry, and unsuccessful drawing allocations are checked.
 
 ### 4. Build cache
 
@@ -132,6 +146,7 @@ Run after preparing the isolated copy:
 
 ```bash
 bash icon_test.sh
+bash graphics_test.sh
 python3 -B DAISY/kit/tools/buildcache.py --selftest
 python3 -B cache_test.py
 ```
@@ -162,12 +177,15 @@ FLOW_STDERR=1 DAISY_TRACE_EXCEPTIONS=1 FLOW_TRACE_ICONS=1 \
   "/Applications/Flowgorithm M1.app/Contents/MacOS/FlowgorithmARM"
 ```
 
-Adapt the path to your actual installation. Share a small example `.fprg`, the macOS version, Mac chip, exact reproduction instructions, and the relevant exception message when opening a GitHub issue. Remove any personal paths and document metadata from logs and samples before sharing them.
+Adapt the path to your actual installation. To temporarily force the 1× compatibility rendering mode for diagnosis, launch the executable with `FLOW_UI_SCALE=1`. The app uses automatic display detection by default.
+
+Share a small example `.fprg`, the macOS version, Mac chip, exact reproduction instructions, and the relevant exception message when opening a GitHub issue. Remove any personal paths and document metadata from logs and samples before sharing them.
 
 ## Project structure
 
 - `daisy.patch` — DAISY Win32, graphics, file dialog, managed launcher and cache changes.
 - `il/` — managed compatibility patch and separate test harness.
+- `graphics_test.sh` / `graphics_test.m` — isolated native tests for transparent drawing, bitmap copies and display DPI.
 - `prepare.sh`, `build.sh`, `bundle.sh` — local, isolated build workflow.
 - `icon_test.sh`, `cache_test.py`, `engine.sh`, `validate.py` — regression tests.
 - `Somtest.fprg` — small flowchart with a known result.
