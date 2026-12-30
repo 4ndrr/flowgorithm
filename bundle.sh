@@ -22,7 +22,7 @@ python3 - "$contents" <<'PY'
 import os, plistlib, sys
 d = dict(CFBundleExecutable="FlowgorithmARM", CFBundleIdentifier="local.flowgorithm.daisy.m1",
          CFBundleName="Flowgorithm M1", CFBundlePackageType="APPL",
-         CFBundleShortVersionString="4.5.0", CFBundleVersion="2", LSAppNapIsDisabled=True,
+         CFBundleShortVersionString="4.5.0", CFBundleVersion="3", LSAppNapIsDisabled=True,
          LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True,
          NSDisablePersistence=True, NSQuitAlwaysKeepsWindows=False)
 if os.path.isfile(sys.argv[1] + "/Resources/AppIcon.icns"):

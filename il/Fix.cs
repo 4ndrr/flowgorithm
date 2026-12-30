@@ -1,6 +1,22 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 static class Fix {
+ public static void ApplyFlowgorithm(ModuleDefinition m, string path) {
+  // The XML lexer turns Peek() == -1 into NUL. Culture-sensitive prefix
+  // matching ignores this character, so a final ">" with no trailing
+  // newline can cause an infinite read loop at end-of-file.
+  // XML punctuation is literal ASCII; match the prefix ordinally.
+  var lookup=m.GetType("SimpleXML.FileReader/TokenLookupList");
+  var count=lookup.Methods.Single(x=>x.Name=="CountThatStartWith");
+  var startsWith=count.Body.Instructions.Single(i=>i.Operand is MethodReference {
+      Name:"StartsWith", DeclaringType.Name:"String", Parameters.Count:2
+  });
+  if(startsWith.Previous.OpCode!=OpCodes.Ldc_I4_3)
+      throw new InvalidDataException("Unexpected XML token matching implementation.");
+  startsWith.Previous.OpCode=OpCodes.Ldc_I4_5; // StringComparison.OrdinalIgnoreCase
+  m.Write(path+".patched");
+  File.Move(path+".patched",path,true);
+ }
  public static void Apply(ModuleDefinition m, string path) {
   // NativeAOT Module.FullyQualifiedName is "<Unknown>". Use the existing netfix
   // assembly location that points at the original executable with its version resource.

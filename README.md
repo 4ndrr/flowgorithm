@@ -6,6 +6,12 @@ A community compatibility build of Devin Cook's [Flowgorithm](https://www.flowgo
 
 [Download the latest release](https://github.com/4ndrr/flowgorithm-m1/releases/latest)
 
+### What's new in ARM64 build 3
+
+- Fixed a reproducible freeze when a valid `.fprg` file ends immediately after its final XML tag. Some editors save files without a final newline.
+- Regression tests open, save, reopen, execute and export diagrams containing 500 assignment blocks, including compact XML files with no final newline, at both 1× and 2× display scales.
+- Interactive tests include branching, function calls, console input and string manipulation.
+
 ### What's new in ARM64 build 2
 
 - Retina rendering at 192 DPI on a 2× display, with sharper editor text, charts, menus and toolbar icons.
@@ -64,6 +70,9 @@ The following operations were tested against the built app on an Apple M1, using
 | Retina display at 2× with mouse hit testing | Passed in the editor and statement palette |
 | Transparent icons in the insertion palette and Output properties | Passed visually |
 | Command-O opens the macOS picker | Passed |
+| Open a file without a final newline | Passed after the build 3 parser fix |
+| Large chart with 500 assignment blocks | Passed; output **500**, reopened and exported in automated tests |
+| Branching, function calls and console input | Passed in a local interactive encoding exercise |
 
 Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, and 192 DPI graphics and compatible bitmap DPI. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 
@@ -91,7 +100,11 @@ WinForms logs the exception **before constructing its error dialog**.
 
 The macOS picker returned a selection, but some WinForms paths did not acknowledge the selected filename. The compatibility layer sends the classic `CDN_FILEOK` notification and supports the relevant file-dialog event callback. The managed patch restores the Span overload of `Path.GetExtension`, avoiding an invalid IL stack during filename validation.
 
-### 3. Graphics
+### 3. XML file loading
+
+The original XML tokenizer converts the end-of-file result from `TextReader.Peek()` to NUL. The invariant-culture string comparison used for XML punctuation can ignore NUL, causing the token scan to read indefinitely when the last character is `>`. Build 3 uses ordinal case-insensitive prefix comparison for these literal XML tokens. Valid files with or without a final newline now terminate the scan correctly without changing their contents.
+
+### 4. Graphics
 
 The graphics layer retains its clip-mask storage through drawing. The rendered chart is copied to the destination device context, correcting a white canvas in the editor.
 
@@ -99,7 +112,7 @@ Build 2 enables a high-resolution Cocoa backing surface and selects a 1× or 2×
 
 GDI operations on transparent GDI+ image-backed device contexts now preserve premultiplied alpha, including untouched pixels and text antialiasing. Releasing a device context no longer makes the transparent background opaque. Self-overlapping bitmap copies also release their temporary object through the GDI handle registry, and unsuccessful drawing allocations are checked.
 
-### 4. Build cache
+### 5. Build cache
 
 The Windows-layer cache includes source and header content, compiler version, SDK root, and deployment target. The patched managed assemblies participate in the NativeAOT cache key. Changed C/header input keys were verified, as were NativeAOT cache misses for changed assemblies and reuse after unchanged managed inputs. `ONLY_CACHE=1` is helpful for native-only relinking when the matching managed object already exists.
 
@@ -156,13 +169,16 @@ Following a successful build, a separate engine test can be compiled with:
 ```bash
 bash engine.sh
 python3 validate.py
+python3 large_test.py
 ```
 
-The test uses temporary files under `engine/`. It substitutes predetermined file-panel selections only in the separate test binary. The Release app uses the ordinary system pickers. The test binary is not distributed.
+The test uses temporary files under `engine/`. It substitutes predetermined file-panel selections only in the separate test binary. The Release app uses the ordinary system pickers. The test binary is not distributed. The large-file regression test creates synthetic inputs in temporary folders and verifies XML roundtrips, execution results, and PNG export.
 
 Test a real app launch independently using the example and the GUI procedure in **What works**.
 
 ## Troubleshooting
+
+If an older build hangs when opening an FPRG that has no newline after its final XML tag, update to ARM64 build 3 or later. This specific hang has been reproduced and fixed.
 
 The app creates its own data directory:
 

@@ -20,11 +20,12 @@
 -    hk = buildcache.key('w64 1', subprocess.run(['/usr/bin/clang', '--version'], capture_output=True, text=True).stdout,
 +    hk = buildcache.key('w64 1', os.environ.get('MACOSX_DEPLOYMENT_TARGET',''), os.environ.get('SDKROOT',''), subprocess.run(['/usr/bin/clang', '--version'], capture_output=True, text=True).stdout,
                          ('dir', f'{H}/w64', ('.h', '.inc', '.def', '.s')), ('dir', f'{H}/runtime', ('.h',)), *[x.replace(H, '<H>') for x in cc])
-@@ -771,2 +772,3 @@
+@@ -771,2 +772,4 @@
          # the whole list of references that will not resolve, to fix in one batch
 +        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/System.Windows.Forms.dll", "--fix"], check=True)
++        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/Flowgorithm.exe", "--flow-fix"], check=True)
          if os.environ.get('DAISY_CHECK_ONLY'): sys.exit(0)
-@@ -877,2 +879,4 @@
+@@ -877,2 +880,4 @@
      kept = {'program.o': f'{work}/{name}.{arch}.o', 'exports': f'{work}/{name}.exports', 'aotwarn.txt': f'{work}/aotwarn.{arch}.txt'}
 +    print("NativeAOT key",ck)
 +    if os.getenv("ONLY_CACHE") and not os.path.exists(os.path.join(buildcache.root(),"ilc",ck,"program.o")): sys.exit("Cache miss")

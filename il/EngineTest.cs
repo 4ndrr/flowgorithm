@@ -28,7 +28,7 @@ static class EngineTest {
     void create(){il.Emit(OpCodes.Newobj,fn(P,".ctor"));il.Emit(OpCodes.Stloc,program);}
     create();file("Open","Somtest.fprg");file("Save","Roundtrip.fprg");
     create();file("Open","Roundtrip.fprg");
-    say("ExecuteStatement");il.Emit(OpCodes.Ldc_I4,100);il.Emit(OpCodes.Stloc,n);
+    say("ExecuteStatement");il.Emit(OpCodes.Ldc_I4,10000);il.Emit(OpCodes.Stloc,n);
     var loop=il.Create(OpCodes.Ldloc,program);
     var done=il.Create(OpCodes.Nop);
     il.Append(loop);il.Emit(OpCodes.Callvirt,fn(P,"ExecuteStatement"));

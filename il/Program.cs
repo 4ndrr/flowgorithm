@@ -12,6 +12,7 @@ foreach(var t in m.GetTypes()) foreach(var a in t.Methods.Where(x=>x.HasBody))
 return;
 }
 if(args[1]=="--fix"){ Fix.Apply(m,args[0]); return; }
+if(args[1]=="--flow-fix"){ Fix.ApplyFlowgorithm(m,args[0]); return; }
 Console.WriteLine(m.Assembly.Name);
 foreach(var t in m.GetTypes().Where(t=>Regex.IsMatch(t.FullName,args[1]))){
  Console.WriteLine($"{t.FullName} pack={t.PackingSize} {t.ClassSize}");
