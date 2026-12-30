@@ -23,12 +23,13 @@ This is unofficial and provided free of charge. See [Third-party notices](THIRD_
 
 ## Quick start
 
-1. Download `Flowgorithm-M1-arm64.zip` from the Releases page.
-2. Double-click the ZIP in Finder.
-3. Move **Flowgorithm M1.app** to Applications if desired, then open it.
-4. To try the editor, download [Somtest.fprg](Somtest.fprg) and open it using the folder button. Click the green Run button. The console should show `15`.
+1. Download [Flowgorithm-M1-arm64.dmg](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg).
+2. Double-click the DMG in Finder.
+3. Drag **Flowgorithm M1** onto the **Applications** folder shown in the installer, then eject the disk image.
+4. Open Flowgorithm M1 from Applications.
+5. To try the editor, download [Somtest.fprg](Somtest.fprg) and open it using the folder button. Click the green Run button. The console should show `15`.
 
-No DAISY installation, Windows virtual machine, Wine, Rosetta, or separately installed .NET runtime is required to run the prebuilt app. The ZIP contains the self-contained app bundle and component licenses.
+A [ZIP download](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.zip) is also available for manual extraction. Both downloads contain the same standalone app bundle and component licenses. No DAISY installation, Windows virtual machine, Wine, Rosetta, or separately installed .NET runtime is required to run the prebuilt app.
 
 ### System requirements
 
@@ -36,7 +37,7 @@ No DAISY installation, Windows virtual machine, Wine, Rosetta, or separately ins
 |---|---|
 | Hardware | Apple Silicon (arm64), tested on an M1 |
 | Operating system | Bundle targets macOS 13 or later; interactive testing was performed on the M1 in a single macOS environment (27.3) |
-| Approximate download | 29 MB ZIP; app is approximately 160 MB extracted |
+| Approximate download | 30 MB DMG or 29 MB ZIP; app is approximately 160 MB installed |
 | Signing | Valid local ad-hoc signature; no Apple Developer ID notarization |
 
 Apple Silicon Macs other than the M1 and older macOS releases have not yet been independently tested. Intel Macs are outside the target architecture. A freshly downloaded, unnotarized app can be blocked by Gatekeeper. Leave macOS protections enabled. Only proceed with the macOS per-application approval interface if you trust the release's provenance. See Apple's [guidance on opening apps](https://support.apple.com/en-us/102445).
@@ -44,10 +45,10 @@ Apple Silicon Macs other than the M1 and older macOS releases have not yet been 
 Confirm the release file's SHA-256 using the accompanying checksum:
 
 ```bash
-shasum -a 256 Flowgorithm-M1-arm64.zip
+shasum -a 256 Flowgorithm-M1-arm64.dmg
 ```
 
-The published checksum is for the archive as downloaded. This is a compatibility build and is supplied as-is.
+The published checksums are for the disk image and ZIP as downloaded. Each has a separate SHA-256 file. This is a compatibility build and is supplied as-is.
 
 ## What works
 
@@ -151,6 +152,18 @@ bash bundle.sh
 
 `bundle.sh` creates `dist/Flowgorithm M1.app`, includes license notices, signs it ad hoc, and checks its architecture and signature. For subsequent packaging runs, move the existing bundle elsewhere or set `FLOW_OUT` to a new directory.
 
+### Build the DMG installer
+
+After building the app using `bundle.sh`, install the packaging-only dependency in a local virtual environment and create the image:
+
+```bash
+python3 -m venv dist/dmg-venv
+dist/dmg-venv/bin/python -m pip install dmgbuild==2.0.0
+DMG_PYTHON="$PWD/dist/dmg-venv/bin/python" bash dmg.sh
+```
+
+This recipe was tested on macOS 27.3. It creates a compressed read-only DMG with a Retina-ready drag-and-drop layout and an Applications shortcut. The script mounts the finished image, verifies its app signature and ARM64 executable, compares the executable with the source app, ejects the image and writes its SHA-256 checksum. You may pass an alternate app path and output path to `dmg.sh`. The app uses its existing ad-hoc signature.
+
 > The tested combination is pinned to DAISY 1.3 and Flowgorithm 4.5.0. A newer DAISY release may change the patch targets. The patch checks must succeed before the build can proceed.
 
 ### Tests
@@ -200,6 +213,7 @@ Share a small example `.fprg`, the macOS version, Mac chip, exact reproduction i
 ## Project structure
 
 - `daisy.patch` — DAISY Win32, graphics, file dialog, managed launcher and cache changes.
+- `dmg.sh` / `installer/` — reproducible macOS drag-and-drop DMG packaging and layout.
 - `il/` — managed compatibility patch and separate test harness.
 - `graphics_test.sh` / `graphics_test.m` — isolated native tests for transparent drawing, bitmap copies and display DPI.
 - `prepare.sh`, `build.sh`, `bundle.sh` — local, isolated build workflow.
