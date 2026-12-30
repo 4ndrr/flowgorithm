@@ -1,0 +1,180 @@
+# Flowgorithm M1
+
+**Flowgorithm 4.5 on Apple Silicon, compiled ahead of time to native ARM64 machine code.**
+
+A community compatibility build of Devin Cook's [Flowgorithm](https://www.flowgorithm.org/), using [DAISY 1.3](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT. The original visual flowchart editor and interpreter run in a macOS application bundle.
+
+[Download the latest release](https://github.com/4ndrr/flowgorithm-m1/releases/latest)
+
+This is unofficial and provided free of charge. See [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Quick start
+
+1. Download `Flowgorithm-M1-arm64.zip` from the Releases page.
+2. Double-click the ZIP in Finder.
+3. Move **Flowgorithm M1.app** to Applications if desired, then open it.
+4. To try the editor, download [Somtest.fprg](Somtest.fprg) and open it using the folder button. Click the green Run button. The console should show `15`.
+
+No DAISY installation, Windows virtual machine, Wine, Rosetta, or separately installed .NET runtime is required to run the prebuilt app. The ZIP contains the self-contained app bundle and component licenses.
+
+### System requirements
+
+| Requirement | Details |
+|---|---|
+| Hardware | Apple Silicon (arm64), tested on an M1 |
+| Operating system | Bundle targets macOS 13 or later; interactive testing was performed on the M1 in a single macOS environment (27.3) |
+| Approximate download | 29 MB ZIP; app is approximately 160 MB extracted |
+| Signing | Valid local ad-hoc signature; no Apple Developer ID notarization |
+
+Apple Silicon Macs other than the M1 and older macOS releases have not yet been independently tested. Intel Macs are outside the target architecture. A freshly downloaded, unnotarized app can be blocked by Gatekeeper. Leave macOS protections enabled. Only proceed with the macOS per-application approval interface if you trust the release's provenance. See Apple's [guidance on opening apps](https://support.apple.com/en-us/102445).
+
+Confirm the release file's SHA-256 using the accompanying checksum:
+
+```bash
+shasum -a 256 Flowgorithm-M1-arm64.zip
+```
+
+The published checksum is for the archive as downloaded. This is a compatibility build and is supplied as-is.
+
+## What works
+
+The following operations were tested against the built app on an Apple M1, using the normal editor interface.
+
+| Operation | Result |
+|---|---|
+| Launch the app and display the editor | Passed |
+| Render the Main/End nodes and a loaded flowchart | Passed |
+| Open an existing `.fprg` using the macOS Open panel | Passed |
+| Run a for-loop that sums 1 through 5 | Console displayed **15** |
+| Double-click an assignment and edit the expression | Passed |
+| Save the edited chart; reopen and execute it | Changed initial sum to 10; console displayed **25** |
+| Create a flowchart in a blank document | Passed |
+| Add an Output instruction using the insertion palette | Passed |
+| Save a new `.fprg` file with the native Save panel | Passed |
+| Execute the new chart | `6 * 7` displayed **42** |
+| Verify the app signature and machine architecture | Passed; thin Mach-O ARM64 |
+| Check the saved XML against the changes | Passed |
+
+Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, and handle destruction. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG.
+
+### Known limitations
+
+This is an experimental compatibility build. Some icons in property dialogs and the insertion palette show black backgrounds. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, Finder file associations, all commands and shortcuts, and other integrations have not been comprehensively tested. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
+
+## Technical overview
+
+Flowgorithm is a .NET Windows application. DAISY's netfix stage makes the managed assemblies usable by NativeAOT, which compiles them to native ARM64 code. DAISY's host implementation provides the Win32 calls and maps graphics and file dialogs to macOS.
+
+The changes in `daisy.patch` and `il/Fix.cs` address the following compatibility defects.
+
+### 1. Stock system icons and the masked startup exception
+
+Originally, `SHGetStockIconInfo` returned `E_FAIL` (0x80004005). WinForms then threw a COM exception while constructing a ThreadExceptionDialog, concealing the original startup exception.
+
+The ARM64 implementation fills the correctly aligned 544-byte `SHSTOCKICONINFO` structure and creates icon handles with proper ownership. `SHDefExtractIconW` supports the location-and-size route used by .NET. Copying, destruction and bitmap-mask conversion operate on valid DAISY icon handles. No external icon downloads are required.
+
+The original exception was a FileNotFoundException during WinForms product version lookup. NativeAOT reports a module name of `<Unknown>`. The managed patch redirects the file-version lookup to DAISY's assembly-location helper, using the original executable packaged as a local version resource.
+
+WinForms logs the exception **before constructing its error dialog**.
+
+### 2. Open and save dialogs
+
+The macOS picker returned a selection, but some WinForms paths did not acknowledge the selected filename. The compatibility layer sends the classic `CDN_FILEOK` notification and supports the relevant file-dialog event callback. The managed patch restores the Span overload of `Path.GetExtension`, avoiding an invalid IL stack during filename validation.
+
+### 3. Graphics
+
+The graphics layer now retains its clip-mask storage through drawing. The rendered chart is copied to the destination device context, correcting a white canvas in the editor.
+
+### 4. Build cache
+
+The Windows-layer cache includes source and header content, compiler version, SDK root, and deployment target. The patched managed assemblies participate in the NativeAOT cache key. Changed C/header input keys were verified, as were NativeAOT cache misses for changed assemblies and reuse after unchanged managed inputs. `ONLY_CACHE=1` is helpful for native-only relinking when the matching managed object already exists.
+
+## Rebuild locally from source
+
+The Git history contains the compatibility patches and build tooling. The original Windows executable and DAISY binaries are not vendored in the repository. The public prebuilt download is the Release asset.
+
+For developers who want to reproduce the conversion:
+
+### Prerequisites
+
+- Apple Silicon Mac with Apple's Command Line Tools installed.
+- Python 3 and the ARM64 .NET SDK 7.0.317 (used for the Mono.Cecil patch utility in `il/`). The NativeAOT compiler and runtime used for the app are .NET 8.0.34.
+- A [DAISY 1.3](https://github.com/nullmoth/daisy/releases/tag/v1.3) installation with its kit initialized. The testing baseline used the installed kit. DAISY downloads pinned NativeAOT packages from NuGet when necessary.
+- The [Flowgorithm 4.5 executable-only package](https://www.flowgorithm.org/download/). Use your own lawful copy and review the upstream EULA.
+- Several GB of free disk space.
+
+### Build commands
+
+```bash
+git clone https://github.com/4ndrr/flowgorithm-m1.git
+cd flowgorithm-m1
+
+# Only needed if your DAISY data and Flowgorithm executable are elsewhere:
+# export DAISY_SOURCE="$HOME/Library/Application Support/DAISY"
+# export FLOW_EXE="/path/to/Flowgorithm.exe"
+
+bash prepare.sh
+bash build.sh
+bash bundle.sh
+```
+
+`prepare.sh` copies the kit and original executable into the checkout, makes a backup of the kit and applies the patch. It verifies the original executable against the tested SHA-256. It does not modify the installed DAISY application or data.
+
+`build.sh` builds the managed patch helper, runs DAISY's compiler with `--arch arm64` and stores temporary objects and cache data in the checkout. The build downloads missing runtime packages via DAISY's pinned-hash fetcher. A first build can take several minutes.
+
+`bundle.sh` creates `dist/Flowgorithm M1.app`, includes license notices, signs it ad hoc, and checks its architecture and signature. For subsequent packaging runs, move the existing bundle elsewhere or set `FLOW_OUT` to a new directory.
+
+> The tested combination is pinned to DAISY 1.3 and Flowgorithm 4.5.0. A newer DAISY release may change the patch targets. The patch checks must succeed before the build can proceed.
+
+### Tests
+
+Run after preparing the isolated copy:
+
+```bash
+bash icon_test.sh
+python3 -B DAISY/kit/tools/buildcache.py --selftest
+python3 -B cache_test.py
+```
+
+Following a successful build, a separate engine test can be compiled with:
+
+```bash
+bash engine.sh
+python3 validate.py
+```
+
+The test uses temporary files under `engine/`. It substitutes predetermined file-panel selections only in the separate test binary. The Release app uses the ordinary system pickers. The test binary is not distributed.
+
+Test a real app launch independently using the example and the GUI procedure in **What works**.
+
+## Troubleshooting
+
+The app creates its own data directory:
+
+```text
+~/Library/Application Support/Flowgorithm-ARM64/
+```
+
+For normal app launches, exceptions are logged to `Flowgorithm.log` in that directory. The environment variable `FLOW_STDERR=1` directs logs to the terminal instead. To capture more diagnostics:
+
+```bash
+FLOW_STDERR=1 DAISY_TRACE_EXCEPTIONS=1 FLOW_TRACE_ICONS=1 \
+  "/Applications/Flowgorithm M1.app/Contents/MacOS/FlowgorithmARM"
+```
+
+Adapt the path to your actual installation. Share a small example `.fprg`, the macOS version, Mac chip, exact reproduction instructions, and the relevant exception message when opening a GitHub issue. Remove any personal paths and document metadata from logs and samples before sharing them.
+
+## Project structure
+
+- `daisy.patch` — DAISY Win32, graphics, file dialog, managed launcher and cache changes.
+- `il/` — managed compatibility patch and separate test harness.
+- `prepare.sh`, `build.sh`, `bundle.sh` — local, isolated build workflow.
+- `icon_test.sh`, `cache_test.py`, `engine.sh`, `validate.py` — regression tests.
+- `Somtest.fprg` — small flowchart with a known result.
+- `licenses/` and `THIRD_PARTY_NOTICES.md` — component license information.
+
+## Credits and licensing
+
+Flowgorithm is freeware by **Devin Cook**. The project is unaffiliated with the original author and the upstream DAISY project. DAISY 1.3 is provided by NullMoth Systems under the PolyForm Noncommercial License 1.0.0. .NET NativeAOT and Windows Forms are from Microsoft and the .NET contributors.
+
+See the [third-party notices](THIRD_PARTY_NOTICES.md), [DAISY license](LICENSE), and [Flowgorithm EULA](https://www.flowgorithm.org/documentation/Flowgorithm%20-%20EULA.pdf). Flowgorithm's EULA restricts reverse engineering and commercial redistribution. Explicit permission for the transformed ARM64 application has not been independently confirmed. All distribution in this repository is intended to be noncommercial. The original copyrights and ownership remain with their respective holders.

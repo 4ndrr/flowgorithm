@@ -1,0 +1,16 @@
+.DS_Store
+/DAISY/
+/backup/
+/cache/
+/modules/
+/obj/
+/engine/
+/localdot/
+/Flow
+/dist/
+/stage.txt
+/icon_test
+/il/bin/
+/il/obj/
+*.log
+*.ips

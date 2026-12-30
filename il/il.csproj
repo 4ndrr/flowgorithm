@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net7.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+ <ItemGroup><Reference Include="Mono.Cecil"><HintPath>$(MSBuildSDKsPath)/Microsoft.NET.ILLink.Tasks/tools/net7.0/Mono.Cecil.dll</HintPath></Reference></ItemGroup>
+</Project>

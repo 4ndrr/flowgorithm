@@ -1,0 +1,305 @@
+--- a/kit/tools/buildcache.py
++++ b/kit/tools/buildcache.py
+@@ -74,3 +74,5 @@
+             if k.startswith('.put-'):
+-                if time.time() - os.stat(d).st_mtime > 3600: shutil.rmtree(d, ignore_errors=True)
++                try:
++                    if time.time() - os.stat(d).st_mtime > 3600: shutil.rmtree(d, ignore_errors=True)
++                except FileNotFoundError: pass  # concurrent publish
+                 continue
+--- a/kit/tools/daisynet.py
++++ b/kit/tools/daisynet.py
+@@ -26,3 +26,4 @@
+         return platform.machine()
+-HOST = {'x86_64': 'osx-x64', 'arm64': 'osx-arm64'}[host_chip()]
++assert platform.machine() == 'arm64'
++HOST = 'osx-arm64'
+ H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+@@ -98,3 +99,3 @@
+     import buildcache  # noqa: PLC0415
+-    hk = buildcache.key('w64 1', subprocess.run(['/usr/bin/clang', '--version'], capture_output=True, text=True).stdout,
++    hk = buildcache.key('w64 1', os.environ.get('MACOSX_DEPLOYMENT_TARGET',''), os.environ.get('SDKROOT',''), subprocess.run(['/usr/bin/clang', '--version'], capture_output=True, text=True).stdout,
+                         ('dir', f'{H}/w64', ('.h', '.inc', '.def', '.s')), ('dir', f'{H}/runtime', ('.h',)), *[x.replace(H, '<H>') for x in cc])
+@@ -771,2 +772,3 @@
+         # the whole list of references that will not resolve, to fix in one batch
++        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/System.Windows.Forms.dll", "--fix"], check=True)
+         if os.environ.get('DAISY_CHECK_ONLY'): sys.exit(0)
+@@ -877,2 +879,4 @@
+     kept = {'program.o': f'{work}/{name}.{arch}.o', 'exports': f'{work}/{name}.exports', 'aotwarn.txt': f'{work}/aotwarn.{arch}.txt'}
++    print("NativeAOT key",ck)
++    if os.getenv("ONLY_CACHE") and not os.path.exists(os.path.join(buildcache.root(),"ilc",ck,"program.o")): sys.exit("Cache miss")
+     if buildcache.get('ilc', ck, kept):
+--- a/kit/w64/draw.h
++++ b/kit/w64/draw.h
+@@ -232,5 +232,4 @@
+ W64(user32, CreateIconIndirect, void *, const uint8_t *p) { gobj *m, *c; memcpy(&m, p + 16, 8); memcpy(&c, p + 24, 8); if (!OK(c)) c = m; if (!OK(c)) return 0; gobj *o = g_one(8); o->w = c->w; o->h = abs(c->h); o->px = calloc(o->w * o->h, 4); int any = 0; for (int i = 0; i < o->w * o->h; i++) { uint32_t v = pix(c, i % o->w, i / o->w); o->px[i] = v; if (c->bpp == 32 && v >> 24) any = 1; } if (!any) for (int i = 0; i < o->w * o->h; i++) o->px[i] = (o->px[i] & 0xffffff) | (OK(m) && m != c && pix(m, i % o->w, i / o->w) ? 0 : 0xff000000); return o; }
+-W64(user32, CopyIcon, void *, gobj *i) { return i; }
+-W64(user32, DestroyIcon, int, gobj *i) { return 1; }
+-W64(user32, CopyImage, void *, gobj *b, uint32_t t, int x, int y, uint32_t f) { if (!OK(b)) return b; if (b->kind == 8) return b; if (b->kind != 1) return 0; gobj *o = bmp(x ? x : b->w, y ? -y : b->h, f & 0x2000 ? 32 : b->bpp); memcpy(o->pal, b->pal, 1024); for (int v = 0; v < abs(o->h); v++) for (int u = 0; u < o->w; u++) setpix(o, u, v, pix(b, u * b->w / o->w, v * abs(b->h) / abs(o->h))); return o; }
++#include "stockicon.h"
++W64(user32, CopyImage, void *, gobj *b, uint32_t t, int x, int y, uint32_t f) { if (!OK(b)) return b; if (b->kind == 8) return copy_icon(b,x,y); if (b->kind != 1) return 0; gobj *o = bmp(x ? x : b->w, y ? -y : b->h, f & 0x2000 ? 32 : b->bpp); memcpy(o->pal, b->pal, 1024); for (int v = 0; v < abs(o->h); v++) for (int u = 0; u < o->w; u++) setpix(o, u, v, pix(b, u * b->w / o->w, v * abs(b->h) / abs(o->h))); return o; }
+ gobj *w64_bitmap_dib(const uint8_t *bi, uint32_t n, uint32_t u) { gobj q = dib(0, bi, 0); uint32_t used; memcpy(&used, bi + 32, 4); q.bits = (uint8_t *)bi + palat(bi) + (q.bpp <= 8 ? 4 * (used ? used : 1u << q.bpp) : 0); gobj *o = bmp(q.w, u ? -abs(q.h) : -abs(q.h), u || q.bpp != 1 ? 32 : 1); for (int y = 0; y < abs(q.h); y++) for (int x = 0; x < q.w; x++) setpix(o, x, y, pix(&q, x, y)); return o; }
+--- a/kit/w64/menu.h
++++ b/kit/w64/menu.h
+@@ -30,3 +30,2 @@
+ U(LookupIconIdFromDirectoryEx, int, const uint8_t *g, int ic, int x, int y, uint32_t f) { int cnt = *(uint16_t *)(g + 4); return cnt ? *(uint16_t *)(g + 6 + 12) : 0; }
+-W64(shell32, ExtractIconExW, uint32_t, const uint16_t *f, int i, void **l, void **s, uint32_t n) { return 0; }
+ /* ---- cursors */
+@@ -272,6 +271,18 @@
+ static NSArray *filepanel(int save, int multi, int folder, NSString *title, NSURL *dir, NSString *name) { __block NSArray *out = nil; w64_surface_flush(); on_main(^{ if (save) { NSSavePanel *s = [NSSavePanel savePanel]; if (title) s.message = title; if (dir) s.directoryURL = dir; if (name) s.nameFieldStringValue = name; s.level = NSModalPanelWindowLevel; if ([s runModal] == NSModalResponseOK) out = [@[winpath(s.URL.path)] retain]; } else { NSOpenPanel *o = [NSOpenPanel openPanel]; o.allowsMultipleSelection = multi; o.canChooseFiles = !folder; o.canChooseDirectories = folder; if (title) o.message = title; if (dir) o.directoryURL = dir; o.level = NSModalPanelWindowLevel; if ([o runModal] == NSModalResponseOK) { NSMutableArray *a = [NSMutableArray array]; for (NSURL *u in o.URLs) [a addObject:winpath(u.path)]; out = [a retain]; } } }); return out; }
+-static int ofn(uint8_t *p, int save) { uint16_t *f = P64(p, 48); int n = I32(p, 56); NSString *nm = f && f[0] ? [[ns(f) componentsSeparatedByString:@"\\"] lastObject] : nil; NSArray *a = filepanel(save, (I32(p, 96) & 0x200) != 0, 0, P64(p, 88) ? ns(P64(p, 88)) : nil, macdir(P64(p, 80)), nm); if (!a.count) return 0; NSString *u = a[0]; if ((int)u.length + 2 > n) return 0; [u getCharacters:f range:NSMakeRange(0, u.length)]; f[u.length] = 0; NSUInteger sl = [u rangeOfString:@"\\" options:NSBackwardsSearch].location; *(uint16_t *)(p + 100) = sl + 1; NSUInteger dt = [u rangeOfString:@"." options:NSBackwardsSearch].location; *(uint16_t *)(p + 102) = dt == NSNotFound || dt < sl ? 0 : dt + 1; if (a.count > 1) { uint16_t *q = f + sl; *q++ = 0; for (NSString *x in a) { NSString *l = [[x componentsSeparatedByString:@"\\"] lastObject]; if (q - f + (int)l.length + 2 > n) break; [l getCharacters:q range:NSMakeRange(0, l.length)]; q += l.length; *q++ = 0; } *q = 0; } return 1; }
++static int ofn(uint8_t *p, int save) { uint16_t *f = P64(p, 48); int n = I32(p, 56); NSString *nm = f && f[0] ? [[ns(f) componentsSeparatedByString:@"\\"] lastObject] : nil; NSArray *a = filepanel(save, (I32(p, 96) & 0x200) != 0, 0, P64(p, 88) ? ns(P64(p, 88)) : nil, macdir(P64(p, 80)), nm); if (!a.count) return 0; NSString *u = a[0]; if ((int)u.length + 2 > n) return 0; [u getCharacters:f range:NSMakeRange(0, u.length)]; f[u.length] = 0; NSUInteger sl = [u rangeOfString:@"\\" options:NSBackwardsSearch].location; *(uint16_t *)(p + 100) = sl + 1; NSUInteger dt = [u rangeOfString:@"." options:NSBackwardsSearch].location; *(uint16_t *)(p + 102) = dt == NSNotFound || dt < sl ? 0 : dt + 1; if (a.count > 1) { uint16_t *q = f + sl; *q++ = 0; for (NSString *x in a) { NSString *l = [[x componentsSeparatedByString:@"\\"] lastObject]; if (q - f + (int)l.length + 2 > n) break; [l getCharacters:q range:NSMakeRange(0, l.length)]; q += l.length; *q++ = 0; } *q = 0; }
++#ifdef DAISY_MANAGED
++    /* Explorer style OPENFILENAMEW: WinForms commits FileName in the
++       CDN_FILEOK hook, not after GetOpenFileNameW returns. */
++    if(I32(p,0)>=128 && (I32(p,96)&0x20) && (I32(p,96)&0x80000) && P64(p,120)) {
++        typedef uintptr_t (WINAPI64 *ofn_hook)(void *,uint32_t,uintptr_t,void *);
++        void *owner=P64(p,8);
++        struct { void *sender; uintptr_t id; int32_t code; uint8_t *ofn; uint16_t *file; } note={owner,0,-606,p,f};
++        if(((ofn_hook)P64(p,120))(NULL,0x4e,0,&note)) return 0;
++    }
++#endif
++    return 1;
++}
+ W64(comdlg32, GetOpenFileNameW, int, uint8_t *p) { return ofn(p, 0); } W64(comdlg32, GetSaveFileNameW, int, uint8_t *p) { return ofn(p, 1); }
+ /* the newer file dialogs, as objects */
+-typedef struct { void **v; int ref; NSString *p; } sitem; typedef struct { void **v; int ref, save; uint32_t opt; NSString *title, *name; NSURL *dir; NSArray *res; void **v2; } fdlg;
++typedef struct { void **v; int ref; NSString *p; } sitem; typedef struct { void **v; int ref, save; uint32_t opt; NSString *title, *name; NSURL *dir; NSArray *res; void **v2; void ***events; } fdlg;
+ #define CM static WINAPI64 uint32_t
+@@ -283,5 +294,30 @@
+ CM fd_qi(fdlg *f, const uint32_t *i, void **o) { if (i[0] == 0xe6fdd21a || i[0] == 0x8016b7b3) { *o = &f->v2; f->ref++; return 0; } *o = f; f->ref++; return 0; }
+-CM fd_show(fdlg *f, void *w) { f->res = filepanel(f->save, (f->opt & 0x200) != 0, (f->opt & 0x20) != 0, f->title, f->dir, f->name); return f->res.count ? 0 : 0x800704c7u; } CM fd_sopt(fdlg *f, uint32_t o) { f->opt = o; return 0; } CM fd_gopt(fdlg *f, uint32_t *o) { *o = f->opt; return 0; } CM fd_folder(fdlg *f, sitem *s) { uint16_t *q = fromns(s->p); f->dir = [macdir(q) retain]; free(q); return 0; } CM fd_sname(fdlg *f, const uint16_t *s) { f->name = [ns(s) retain]; return 0; } CM fd_gname(fdlg *f, uint16_t **o) { NSString *n = f->res.count ? [[f->res[0] componentsSeparatedByString:@"\\"] lastObject] : f->name ? f->name : @""; *o = fromns(n); return 0; } CM fd_title(fdlg *f, const uint16_t *s) { f->title = [ns(s) retain]; return 0; } CM fd_res(fdlg *f, void **o) { if (!f->res.count) { *o = 0; return 0x80004005u; } *o = mksi(f->res[0]); return 0; } CM fd_ress(fdlg *f, void **o) { if (!g_arv[0]) { for (int i = 0; i < 16; i++) g_arv[i] = c_ni; void *v[3] = {si_qi, si_add, si_rel}; memcpy(g_arv, v, sizeof v); g_arv[7] = ar_cnt; g_arv[8] = ar_at; } sarr *s = calloc(1, sizeof *s); s->v = g_arv; s->ref = 1; s->a = f->res; *o = s; return f->res.count ? 0 : 0x80004005u; } CM fd_gft(fdlg *f, uint32_t *o) { *o = 1; return 0; } CM fd_gfold(fdlg *f, void **o) { *o = mksi(f->dir ? winpath(f->dir.path) : winpath(NSHomeDirectory())); return 0; } CM fd_adv(fdlg *f, void *e, uint32_t *c) { *c = 1; return 0; }
++/* WinForms consumes the selected names in IFileDialogEvents.OnFileOk,
++   before Show returns. Advise owns a reference until Unadvise. */
++typedef uint32_t (WINAPI64 *fd_ref_fn)(void *);
++typedef uint32_t (WINAPI64 *fd_ok_fn)(void *,void *);
++CM fd_unadv(fdlg *f,uint32_t cookie) {
++    if(!f->events || cookie!=1) return 0x80040200u;
++    void ***e=f->events; f->events=NULL;
++    ((fd_ref_fn)(*e)[2])(e);
++    return 0;
++}
++CM fd_adv(fdlg *f,void ***e,uint32_t *cookie) {
++    if(!e || !cookie || f->events) return 0x80070057u;
++    ((fd_ref_fn)(*e)[1])(e); f->events=e; *cookie=1; return 0;
++}
++CM fd_show(fdlg *f,void *w) {
++    for(;;) {
++        [f->res release];
++        f->res=filepanel(f->save,(f->opt&0x200)!=0,(f->opt&0x20)!=0,f->title,f->dir,f->name);
++        if(!f->res.count) return 0x800704c7u;
++        void ***e=f->events;
++        if(!e) return 0;
++        uint32_t hr=((fd_ok_fn)(*e)[3])(e,f);
++        if(hr!=1) return hr;
++    }
++}
++CM fd_sopt(fdlg *f, uint32_t o) { f->opt = o; return 0; } CM fd_gopt(fdlg *f, uint32_t *o) { *o = f->opt; return 0; } CM fd_folder(fdlg *f, sitem *s) { uint16_t *q = fromns(s->p); f->dir = [macdir(q) retain]; free(q); return 0; } CM fd_sname(fdlg *f, const uint16_t *s) { f->name = [ns(s) retain]; return 0; } CM fd_gname(fdlg *f, uint16_t **o) { NSString *n = f->res.count ? [[f->res[0] componentsSeparatedByString:@"\\"] lastObject] : f->name ? f->name : @""; *o = fromns(n); return 0; } CM fd_title(fdlg *f, const uint16_t *s) { f->title = [ns(s) retain]; return 0; } CM fd_res(fdlg *f, void **o) { if (!f->res.count) { *o = 0; return 0x80004005u; } *o = mksi(f->res[0]); return 0; } CM fd_ress(fdlg *f, void **o) { if (!g_arv[0]) { for (int i = 0; i < 16; i++) g_arv[i] = c_ni; void *v[3] = {si_qi, si_add, si_rel}; memcpy(g_arv, v, sizeof v); g_arv[7] = ar_cnt; g_arv[8] = ar_at; } sarr *s = calloc(1, sizeof *s); s->v = g_arv; s->ref = 1; s->a = f->res; *o = s; return f->res.count ? 0 : 0x80004005u; } CM fd_gft(fdlg *f, uint32_t *o) { *o = 1; return 0; } CM fd_gfold(fdlg *f, void **o) { *o = mksi(f->dir ? winpath(f->dir.path) : winpath(NSHomeDirectory())); return 0; } 
+ CM fc_qi(void **s, void *i, void **o) { *o = (uint8_t *)s - offsetof(fdlg, v2); return 0; } CM fc_chk(void *s, uint32_t id, int *o) { *o = 0; return 0; } CM fc_sel(void *s, uint32_t id, uint32_t *o) { *o = 0; return 0; }
+-static fdlg *mkfd(int save) { if (!g_fdv[0]) { for (int i = 0; i < 40; i++) { g_fdv[i] = c_ok; g_fcv[i] = c_ok; } void *v[] = {fd_qi, si_add, si_rel, fd_show, c_ok, c_ok, fd_gft, fd_adv, c_ok, fd_sopt, fd_gopt, fd_folder, fd_folder, fd_gfold, fd_gfold, fd_sname, fd_gname, fd_title, c_ok, c_ok, fd_res, c_ok, c_ok, c_ok, c_ok, c_ok, c_ok, fd_ress, fd_ress}; memcpy(g_fdv, v, sizeof v); g_fcv[0] = fc_qi; g_fcv[14] = fc_chk; g_fcv[17] = fc_chk; g_fcv[26] = fc_sel; } fdlg *f = calloc(1, sizeof *f); f->v = g_fdv; f->v2 = g_fcv; f->ref = 1; f->save = save; f->opt = 0x800; return f; }
++static fdlg *mkfd(int save) { if (!g_fdv[0]) { for (int i = 0; i < 40; i++) { g_fdv[i] = c_ok; g_fcv[i] = c_ok; } void *v[] = {fd_qi, si_add, si_rel, fd_show, c_ok, c_ok, fd_gft, fd_adv, fd_unadv, fd_sopt, fd_gopt, fd_folder, fd_folder, fd_gfold, fd_gfold, fd_sname, fd_gname, fd_title, c_ok, c_ok, fd_res, c_ok, c_ok, c_ok, c_ok, c_ok, c_ok, fd_ress, fd_ress}; memcpy(g_fdv, v, sizeof v); g_fcv[0] = fc_qi; g_fcv[14] = fc_chk; g_fcv[17] = fc_chk; g_fcv[26] = fc_sel; } fdlg *f = calloc(1, sizeof *f); f->v = g_fdv; f->v2 = g_fcv; f->ref = 1; f->save = save; f->opt = 0x800; return f; }
+ W64(ole32, CoCreateInstance, uint32_t, const uint32_t *c, void *o, uint32_t x, const uint32_t *i, void **p) { *p = 0; if (c[0] == 0xdc1c5a9c) { *p = mkfd(0); return 0; } if (c[0] == 0xc0b4e2f3) { *p = mkfd(1); return 0; } { void *w64_game_object(const uint32_t *); if ((*p = w64_game_object(c))) return 0; } if (trace()) fprintf(stderr, "w64: no object %08x\n", c[0]); return 0x80040154u; }
+--- a/kit/w64/pro.c
++++ b/kit/w64/pro.c
+@@ -208,3 +208,3 @@
+ W64(ole32, StringFromGUID2, int, const uint8_t *g, uint16_t *o, int n) { char b[48]; uint32_t a; uint16_t c, d; memcpy(&a, g, 4); memcpy(&c, g + 4, 2); memcpy(&d, g + 6, 2); int k = snprintf(b, 48, "{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", a, c, d, g[8], g[9], g[10], g[11], g[12], g[13], g[14], g[15]); if (n < k + 1) return 0; n2w(b, o, n); return k + 1; }
+-NO(shell32, SHGetFileInfoW, 0, 0) NO(shell32, SHGetStockIconInfo, 0, 0x80004005) NO(shell32, SHGetPathFromIDListW, 0, 0) NO(shell32, SHGetKnownFolderIDList, 0, 0x80070002)
++NO(shell32, SHGetFileInfoW, 0, 0) NO(shell32, SHGetPathFromIDListW, 0, 0) NO(shell32, SHGetKnownFolderIDList, 0, 0x80070002)
+ NO(wtsapi32, WTSQuerySessionInformationW, 0, 0) NO(wtsapi32, WTSRegisterSessionNotification, 0, 1) NO(wtsapi32, WTSUnRegisterSessionNotification, 0, 1) NO(KERNEL32, GetGeoInfoW, 0, 0) NO(KERNEL32, GetUserGeoID, 0, 244) NO(KERNEL32, FindFirstChangeNotificationW, 50, ~0ull) NO(KERNEL32, GetVolumePathNamesForVolumeNameW, 18, 0) NO(KERNEL32, GetVolumeNameForVolumeMountPointW, 18, 0) NO(KERNEL32, CheckRemoteDebuggerPresent, 0, 0) NO(KERNEL32, WTSGetActiveConsoleSessionId, 0, 1) NO(KERNEL32, GetProductInfo, 0, 0) NO(KERNEL32, SetSearchPathMode, 0, 1) NO(KERNEL32, RegisterWaitForSingleObject, 50, 0) NO(KERNEL32, UnregisterWaitEx, 0, 1) 
+--- /dev/null
++++ b/kit/w64/stockicon.h
+@@ -0,0 +1,124 @@
++/* DAISY managed, Win64 ABI. Included by draw.h so that generated HICONs
++   have the same kind, ownership tracking and pixel format as resource icons. */
++typedef struct {
++    uint32_t cbSize;
++    gobj *hIcon;
++    int32_t iSysImageIndex, iIcon;
++    uint16_t szPath[260];
++} DaisyStockInfo;
++_Static_assert(sizeof(DaisyStockInfo)==544 && __builtin_offsetof(DaisyStockInfo,szPath)==24, "SHSTOCKICONINFO");
++static const uint16_t stock_path[] = u"C:\\Windows\\System32\\shell32.dll";
++static int stock_valid(int id) {
++    return (id>=0 && id<=13) || (id>=15 && id<=17) || id==22 || id==23 ||
++           (id>=28 && id<=32) || id==40 || id==47 || (id>=49 && id<=106) || (id>=132 && id<=140);
++}
++static gobj *owned_icon(int w, int h) {
++    if(w<1 || h<1 || w>4096 || h>4096) return NULL;
++    gobj *o=calloc(1,sizeof *o);
++    if(!o) return NULL;
++    o->px=calloc((size_t)w*h,4);
++    if(!o->px) { free(o); return NULL; }
++    o->kind=8; o->own=1; o->w=w; o->h=h;
++    live_put(o);
++    return o;
++}
++static gobj *copy_icon(gobj *src,int w,int h) {
++    if(!OK(src) || src->kind!=8 || !src->px) return NULL;
++    gobj *dst=owned_icon(w?w:src->w,h?h:src->h);
++    if(dst) for(int y=0;y<dst->h;y++) for(int x=0;x<dst->w;x++)
++        dst->px[y*dst->w+x]=src->px[(y*src->h/dst->h)*src->w+x*src->w/dst->w];
++    return dst;
++}
++W64(user32, CopyIcon, void *, gobj *i) { return copy_icon(i,0,0); }
++W64(user32, DestroyIcon, int, gobj *i) {
++    if(!OK(i) || !live_take(i)) return 0;
++    if(i->kind!=8 || !i->own || i->stock) { live_put(i); return i->kind==8; }
++    free(i->px); free(i); return 1;
++}
++/* Virtual shell32 resource indices are DAISY stock IDs. Standard dialog
++   symbols use normalized coordinates. Other categories have generic art. */
++static gobj *stock_render(int id, int size, unsigned flags) {
++    gobj *o=owned_icon(size,size);
++    if(!o) return NULL;
++    for(int j=0;j<size;j++) for(int i=0;i<size;i++) {
++        int x=(2*i+1)*32/size-32,y=(2*j+1)*32/size-32;
++        int a=abs(x),b=abs(y),r=x*x+y*y;
++        uint32_t v=0;
++        if(id==80 || id==84) {
++            if(r<=900) v=(a<=16 && b<=16 && abs(a-b)<6)?0xffffffff:0xffcb3437;
++        } else if(id==78) {
++            if(y>=-29 && y<=25 && a*9<=5*(y+29))
++                v=(a<=3 && ((y>=-11 && y<=8)||(y>=14 && y<=20)))?0xff302510:0xffffbf23;
++        } else if(id==77) {
++            if(a<=24 && y>=-25 && y+2*a/3<=29)
++                v=((x<0)^(y<0))?0xff1765ae:0xffffc834;
++        } else if(id==3 || id==4 || id==57 || id==75 || id==76) {
++            if(a<=29 && y>=(x<0?-24:-17) && y<=22) v=y<-10?0xffdf8c17:0xffffca49;
++        } else if(id==23 || id==79) {
++            int mark=id==79 ? (a<=3 && ((y>=-5&&y<=16)||(y>=-18&&y<=-12))) :
++                ((y<=-6 && (x>=0 || y<=-11) && x*x+(y+8)*(y+8)>=25 && x*x+(y+8)*(y+8)<=144)
++                 || (x>=-3 && x<=10 && abs(x+y-3)<5) || (a<=3 && y>=12 && y<=18));
++            if(r<=900) v=mark?0xffffffff:0xff0770ce;
++        } else if(a<=22 && b<=28) {
++            v=(a>=19 || b>=25 || (a<14 && b<=12 && b%10<=2))?0xff3474ad:0xffedf5fc;
++        }
++        if((flags&0x8000) && x<-6 && y>6)
++            v=(abs(x+y)<4 || (x>-21 && y<19 && (x>-13 || y<13)))?0xff1765ae:0xffffffff;
++        if(v && (flags&0x10000)) v=0xff000000|(((v&0xfefefe)>>1)+0x003572);
++        o->px[j*size+i]=v;
++    }
++    return o;
++}
++W64(shell32, SHGetStockIconInfo, uint32_t, int id, uint32_t flags, DaisyStockInfo *info) {
++    if(!info || info->cbSize!=sizeof *info || !stock_valid(id)) return 0x80070057u;
++    *info=(DaisyStockInfo){.cbSize=sizeof *info,.iSysImageIndex=(flags&0x4000)?id:-1,.iIcon=id};
++    memcpy(info->szPath,stock_path,sizeof stock_path);
++    if(flags&0x100) {
++        info->hIcon=stock_render(id,flags&1?16:32,flags);
++        if(!info->hIcon) return 0x8007000eu;
++    }
++    if(getenv("FLOW_TRACE_ICONS")) fprintf(stderr,"stock %d flags=%x size=%u\n",id,flags,info->cbSize);
++    return 0;
++}
++static int is_stock_path(const uint16_t *p) {
++    if(!p) return 0;
++    for(int i=0; ;i++) {
++        int a=p[i],b=stock_path[i];
++        if(a>='A'&&a<='Z') a+=32;
++        if(b>='A'&&b<='Z') b+=32;
++        if(a!=b) return 0;
++        if(!a) return 1;
++    }
++}
++W64(shell32, SHDefExtractIconW, uint32_t, const uint16_t *path, int id, uint32_t flags, gobj **large, gobj **small, uint32_t sizes) {
++    if(large) *large=NULL;
++    if(small) *small=NULL;
++    if(!path || (!large && !small) || large==small) return 0x80070057u;
++    if(!is_stock_path(path) || !stock_valid(id)) return 1;
++    unsigned l=sizes&65535, s=sizes>>16;
++    if(l>4096 || s>4096) return 0x80070057u;
++    if(large && !(*large=stock_render(id,l?l:32,0))) return 0x8007000eu;
++    if(small && !(*small=stock_render(id,s?s:16,0))) {
++        if(large) { w_user32_DestroyIcon(*large); *large=NULL; }
++        return 0x8007000eu;
++    }
++    if(getenv("FLOW_TRACE_ICONS")) fprintf(stderr,"extract %d %u %u\n",id,l,s);
++    return 0;
++}
++
++/* Companion API for clients consuming the returned location directly. */
++W64(shell32, ExtractIconExW, uint32_t, const uint16_t *f, int i, gobj **l, gobj **s, uint32_t n) {
++    if(!is_stock_path(f)) return 0;
++    if(i==-1 && !l && !s) {
++        uint32_t count=0;
++        for(int k=0;k<=140;k++) count+=stock_valid(k);
++        return count;
++    }
++    if(!l && !s) return 0;
++    uint32_t done=0;
++    while(done<n && stock_valid(i)) {
++        if(w_shell32_SHDefExtractIconW(f,i,0,l?l+done:NULL,s?s+done:NULL,0)) break;
++        i++; done++;
++    }
++    return done;
++}
+--- a/kit/w64/managed.c
++++ b/kit/w64/managed.c
+@@ -29,2 +29,4 @@
+ #include <mach-o/dyld.h>
++#include <copyfile.h>
++#include <errno.h>
+ const char *w64_winpath(const char *m, char *o, size_t n);
+@@ -37,6 +39,16 @@
+     if ((a = strstr(r, ".app/Contents/MacOS/"))) {
+-        char rf[2200], line[1500] = ""; snprintf(rf, sizeof rf, "%.*s.app/Contents/Resources/daisy-root", (int)(a - r), r);
+-        FILE *f = fopen(rf, "r"); if (f) { if (!fgets(line, sizeof line, f)) line[0] = 0; fclose(f); } line[strcspn(line, "\n")] = 0;
+-        if (line[0]) { snprintf(p, sizeof p, "%s/data", line); setenv("W64_ROOT", p, 1); return; }
+-        *a = 0; char *s = strrchr(r, '/'); if (s) { strcpy(s, "/data"); setenv("W64_ROOT", r, 1); } return; }
++        /* Keep the signed app read-only, with data independent of DAISY. */
++        const char *home=getenv("HOME");
++        char source[2300], dest[2300];
++        if(!home || snprintf(p,sizeof p,"%s/Library/Application Support/Flowgorithm-ARM64",home)>=sizeof p-6) exit(1);
++        if(mkdir(p,0700) && errno!=EEXIST) { perror(p); exit(1); }
++        strcat(p,"/data");
++        if(mkdir(p,0700) && errno!=EEXIST) { perror(p); exit(1); }
++        snprintf(source,sizeof source,"%.*s.app/Contents/Resources/Flowgorithm.exe",(int)(a-r),r);
++        snprintf(dest,sizeof dest,"%s/Flowgorithm.exe",p);
++        if(access(dest,F_OK) && copyfile(source,dest,NULL,COPYFILE_DATA|COPYFILE_EXCL) && errno!=EEXIST) {
++            perror("Flowgorithm version resource"); exit(1);
++        }
++        setenv("W64_ROOT",p,1); return;
++    }
+     char *s = strrchr(r, '/'); if (s) { *s = 0; setenv("W64_ROOT", r, 1); }
+@@ -45,2 +57,9 @@
+     root();
++    const char *rootdir=getenv("W64_ROOT");
++    if(rootdir && !getenv("FLOW_STDERR")) {
++        char logpath[2200];
++        snprintf(logpath,sizeof logpath,"%s/../Flowgorithm.log",rootdir);
++        FILE *log=fopen(logpath,"w");
++        if(log) { dup2(fileno(log),2); fclose(log); }
++    }
+     if (daisy_net_sub[0] && !getenv("W64_SUB")) setenv("W64_SUB", daisy_net_sub, 1);
+--- a/kit/w64/gdip.m
++++ b/kit/w64/gdip.m
+@@ -330,2 +330,3 @@
+     CGRect raw = CGRectMake(bx - ox, ch - (by - oy) - bh, bw, bh);   /* the area in the context's own (bottom-up) space */
++    uint8_t *mask_storage=NULL;
+     CGContextClipToRect(c, raw);
+@@ -336,3 +337,3 @@
+         CGImageRef mi = CGImageCreate(bw, bh, 8, 8, bw, gs, kCGImageAlphaNone, pv, 0, false, kCGRenderingIntentDefault);
+-        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); free(m);
++        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); mask_storage=m;
+     }
+@@ -345,3 +346,3 @@
+     fn(c);
+-    CGContextRelease(c);
++    CGContextRelease(c); free(mask_storage);
+     if (g->img) { img_push(g->img); return; }
+@@ -1076,2 +1077,15 @@
+     if (W <= 0 || H <= 0) { if (src != m) img_free(src); return Ok; }
++    /* WinForms PictureBox -> buffered memory DC. Copy the original pixels
++       at 1:1, including the intersection with the graphics clip. */
++    if(g->dc && !g->img && !ia && !g->comp && X==0 && Y==0 && W==src->w && H==src->h &&
++       sx==0 && sy==0 && sw==W && sh==H && p0.x==0 && p0.y==0 && p1.x==W && p1.y==0 &&
++       p2.x==0 && p2.y==H && CGAffineTransformIsIdentity(devxf(g))) {
++        uint32_t *pixels=malloc((size_t)W*H*4);
++        if(!pixels) return OutOfMemory;
++        uint8_t *mask=g->clip && g->clip->t!=1 ? reg_cov(g->clip,0,0,W,H):NULL;
++        if(g->clip && g->clip->t!=1 && !mask) { free(pixels); return OutOfMemory; }
++        for(size_t i=0;i<(size_t)W*H;i++) pixels[i]=mask && !mask[i] ? 0 : unpm(src->px[i]);
++        w64_argb(g->dc,0,0,W,H,pixels,W,H,0);
++        free(mask); free(pixels); return Ok;
++    }
+     CGImageRef all = cgimg(src, 0), im = CGImageCreateWithImageInRect(all, CGRectMake(X, Y, W, H)); CGImageRelease(all);

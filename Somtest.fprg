@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<flowgorithm fileversion="4.2">
+    <attributes>
+        <attribute name="name" value="Somtest"/>
+        <attribute name="authors" value=""/>
+        <attribute name="about" value="De som van de getallen 1 tot en met 5 is 15."/>
+    </attributes>
+    <function name="Main" type="None" variable="">
+        <parameters/>
+        <body>
+            <declare name="i, som" type="Integer" array="False" size=""/>
+            <assign variable="som" expression="0"/>
+            <for variable="i" start="1" end="5" direction="inc" step="1">
+                <assign variable="som" expression="som + i"/>
+            </for>
+            <output expression="som" newline="True"/>
+        </body>
+    </function>
+</flowgorithm>

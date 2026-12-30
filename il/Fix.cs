@@ -1,0 +1,47 @@
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+static class Fix {
+ public static void Apply(ModuleDefinition m, string path) {
+  // NativeAOT Module.FullyQualifiedName is "<Unknown>". Use the existing netfix
+  // assembly location that points at the original executable with its version resource.
+  var app=m.GetType("System.Windows.Forms.Application");
+  var code=app.Methods.Single(x=>x.Name=="GetAppFileVersionInfo").Body.Instructions;
+  var loc=code.Single(i=>i.Operand is MethodReference r && r.Name=="get_Location" && r.DeclaringType.Name=="AssemblyCompat");
+  var fq=code.Single(i=>i.Operand is MethodReference r && r.Name=="get_FullyQualifiedName");
+  if(fq.Previous.Operand is not MethodReference {Name:"get_Module"}) throw new InvalidDataException();
+  fq.Previous.Operand=loc.Previous.Operand;
+  fq.OpCode=loc.OpCode; fq.Operand=loc.Operand;
+  // netfix replaced the Span overload by the string overload. Keep the
+  // original stack contract on both sides of this call.
+  var process=m.GetType("System.Windows.Forms.FileDialog").Methods.Single(x=>x.Name=="ProcessFileNames");
+  var ext=process.Body.Instructions.Single(i=>i.Operand is MethodReference { Name:"GetExtension", DeclaringType.Name:"PathCompat" });
+  if(ext.Previous.Operand is not MethodReference {Name:"AsSpan"} span) throw new InvalidDataException();
+  var pathType=new TypeReference("System.IO","Path",m,m.TypeSystem.CoreLibrary);
+  var getExt=new MethodReference("GetExtension",span.ReturnType,pathType);
+  getExt.Parameters.Add(new ParameterDefinition(span.ReturnType));
+  ext.Operand=getExt;
+  // Log the original exception before WinForms creates any diagnostic UI.
+  var ctx=app.NestedTypes.Single(t=>t.Name=="ThreadContext");
+  var method=ctx.Methods.Single(x=>x.Name=="OnThreadException");
+  var il=method.Body.GetILProcessor();
+  var first=method.Body.Instructions.First();
+  var writer=new TypeReference("System.IO","TextWriter",m,m.TypeSystem.CoreLibrary);
+  var consoleRef=m.AssemblyReferences.FirstOrDefault(x=>x.Name=="System.Console");
+  if(consoleRef==null){
+   consoleRef=AssemblyNameReference.Parse("System.Console, Version=8.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a");
+   m.AssemblyReferences.Add(consoleRef);
+  }
+  var console=new TypeReference("System","Console",m,consoleRef);
+  var error=new MethodReference("get_Error",writer,console);
+  var write=new MethodReference("WriteLine",m.TypeSystem.Void,writer){HasThis=true};
+  write.Parameters.Add(new ParameterDefinition(m.TypeSystem.Object));
+  var end=il.Create(OpCodes.Leave,first);
+  var start=il.Create(OpCodes.Call,error);
+  var handle=il.Create(OpCodes.Pop);
+  foreach(var i in new[]{start,il.Create(OpCodes.Ldarg_1),il.Create(OpCodes.Callvirt,write),end,handle,il.Create(OpCodes.Leave,first)}) il.InsertBefore(first,i);
+  method.Body.ExceptionHandlers.Insert(0,new ExceptionHandler(ExceptionHandlerType.Catch){
+   TryStart=start,TryEnd=handle,HandlerStart=handle,HandlerEnd=first,CatchType=method.Parameters[0].ParameterType});
+  m.Write(path+".patched");
+  File.Move(path+".patched",path,true);
+ }
+}
