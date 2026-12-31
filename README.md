@@ -1,4 +1,4 @@
-# Flowgorithm M1
+# Flowgorithm
 
 **Run [Flowgorithm](http://www.flowgorithm.org/) 4.5 on an Apple Silicon Mac. No Windows, Wine or Rosetta needed.**
 
@@ -8,7 +8,7 @@
 
 Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. It is made for Windows. This project packages it as a standalone Mac app, compiled to native ARM64 code with [DAISY](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT.
 
-### [⬇ Download for Mac (DMG, 23 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg)
+### [⬇ Download for Mac (DMG, 23 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm.dmg)
 
 > [!NOTE]
 > This is an unofficial, experimental and noncommercial build. It is not affiliated with or endorsed by Devin Cook or the DAISY project. See [Credits and licensing](#credits-and-licensing).
@@ -27,15 +27,17 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## Install
 
-1. Download and open [Flowgorithm-M1-arm64.dmg](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg).
-2. Drag **Flowgorithm M1** onto the **Applications** folder.
+1. Download and open [Flowgorithm.dmg](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm.dmg).
+2. Drag **Flowgorithm** onto the **Applications** folder.
 3. Eject the disk image and open the app from Applications.
+
+If upgrading from a build named Flowgorithm M1, close it and move the older app to a backup location. If another Flowgorithm.app is already installed, put this app in a separate folder inside Applications to preserve the existing installation.
 
 **Does macOS block the app?** It is not notarized by Apple, so Gatekeeper may stop it the first time. If you trust this release, follow Apple's guide to [open that one app](https://support.apple.com/en-us/102445). Leave the other macOS protections on.
 
 **Try it out:** download [Somtest.fprg](Somtest.fprg), open it and click the green Run button. The console should show `15`.
 
-**Switch menu layouts:** choose **Flowgorithm M1 → Use macOS Menu Bar** or **Appearance → Use macOS Menu Bar**. The app switches immediately and remembers your preference.
+**Switch menu layouts:** choose **Flowgorithm → Use macOS Menu Bar** or **Appearance → Use macOS Menu Bar**. The app switches immediately and remembers your preference.
 
 **Print or export a PDF:** choose **File → Print** (Command-P). Each function is fitted to its own page. Use the macOS print dialog to select pages or save them as a PDF.
 
@@ -44,14 +46,14 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 <details>
 <summary>ZIP download, checksums and setting the default app</summary>
 
-- **ZIP:** the same app is available as a [ZIP file](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.zip).
+- **ZIP:** the same app is available as a [ZIP file](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm.zip).
 - **Checksum:** run the command below and compare the result with the `.sha256` file on the [release page](https://github.com/4ndrr/flowgorithm-m1/releases/latest).
 
   ```bash
-  shasum -a 256 Flowgorithm-M1-arm64.dmg
+  shasum -a 256 Flowgorithm.dmg
   ```
 
-- **Default app:** select an `.fprg` file in Finder, press Command-I and choose **Flowgorithm M1** under **Open with**. Click **Change All…** to use it for every `.fprg` file.
+- **Default app:** select an `.fprg` file in Finder, press Command-I and choose **Flowgorithm** under **Open with**. Click **Change All…** to use it for every `.fprg` file.
 
 </details>
 
@@ -86,7 +88,7 @@ Show detailed logs in Terminal:
 
 ```bash
 FLOW_STDERR=1 DAISY_TRACE_EXCEPTIONS=1 FLOW_TRACE_ICONS=1 \
-  "/Applications/Flowgorithm M1.app/Contents/MacOS/FlowgorithmARM"
+  "/Applications/Flowgorithm.app/Contents/MacOS/FlowgorithmARM"
 ```
 
 If the display looks wrong, set `FLOW_UI_SCALE=1` in the same way to force non-Retina rendering.

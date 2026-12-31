@@ -42,6 +42,7 @@ The following operations were tested against the built app on an Apple M1, using
 | Command-N, O, S, P, Z and Y | Passed in the editor and native file/print dialogs |
 | Generate pseudocode and Python source | Passed; exported Python executed independently with output **15** |
 | Native print preview and Save as PDF for a chart with two functions | Passed; two A4 pages with readable labels and selectable PDF text. The physical printer was offline. |
+| Build 8 app naming and installation | Passed; the window, macOS app menu, Hide and Quit labels show Flowgorithm. DMG and ZIP contain the signed ARM64 Flowgorithm.app. |
 
 Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, 192 DPI graphics and compatible bitmap DPI, exact rectangular region clipping, and nonrectangular/fractional region fallbacks. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 

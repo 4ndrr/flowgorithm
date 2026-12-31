@@ -2,6 +2,11 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm-m1/releases).
 
+## Build 8
+
+- The macOS application is named **Flowgorithm**, including its app bundle, menus, Dock label and installer. Download filenames are now `Flowgorithm.dmg` and `Flowgorithm.zip`.
+- Retains the existing Apple Silicon bundle identifier so application preferences and document associations carry over.
+
 ## Build 7
 
 - Full Speed executes in short time slices and continues through the editor timer, allowing the interface to process pause, resume and stop requests.

@@ -950,9 +950,9 @@
 +}
 +
 +static void flow_add_app_menu(NSMenu *bar, NSInteger quit_id, int quit_flags, NSInteger toggle_id, int toggle_flags) {
-+    NSMenuItem *app = [[[NSMenuItem alloc] initWithTitle:@"Flowgorithm M1" action:nil keyEquivalent:@""] autorelease];
-+    NSMenu *menu = flow_new_menu(@"Flowgorithm M1");
-+    NSMenuItem *hide = [menu addItemWithTitle:@"Hide Flowgorithm M1" action:@selector(hide:) keyEquivalent:@"h"];
++    NSMenuItem *app = [[[NSMenuItem alloc] initWithTitle:@"Flowgorithm" action:nil keyEquivalent:@""] autorelease];
++    NSMenu *menu = flow_new_menu(@"Flowgorithm");
++    NSMenuItem *hide = [menu addItemWithTitle:@"Hide Flowgorithm" action:@selector(hide:) keyEquivalent:@"h"];
 +    hide.target = NSApp;
 +    NSMenuItem *hideOthers = [menu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
 +    hideOthers.target = NSApp;
@@ -968,7 +968,7 @@
 +    }
 +    if (quit_id > 0) {
 +        [menu addItem:[NSMenuItem separatorItem]];
-+        NSMenuItem *quit = [menu addItemWithTitle:@"Quit Flowgorithm M1" action:@selector(choose:) keyEquivalent:@"q"];
++        NSMenuItem *quit = [menu addItemWithTitle:@"Quit Flowgorithm" action:@selector(choose:) keyEquivalent:@"q"];
 +        quit.target = flow_menu_target(); quit.tag = quit_id;
 +        quit.representedObject = @(quit_flags); quit.enabled = !!(quit_flags & FLOW_MENU_ENABLED);
 +    }

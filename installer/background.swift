@@ -32,7 +32,7 @@ func draw(scale: Int, filename: String) {
         CTLineDraw(line, context)
     }
 
-    centeredText("Install Flowgorithm M1", size: 25, font: "HelveticaNeue-Medium",
+    centeredText("Install Flowgorithm", size: 25, font: "HelveticaNeue-Medium",
                  y: 344, ink: color(0x151D2C))
     centeredText("Drag the app to Applications", size: 15, font: "HelveticaNeue",
                  y: 316, ink: color(0x526174))

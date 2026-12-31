@@ -7,7 +7,7 @@ mkdir -p "$destination"
 destination="$(cd "$destination" && pwd)"
 stage=$(mktemp -d /private/tmp/FlowARM.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
-app="$stage/Flowgorithm M1.app"
+app="$stage/Flowgorithm.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources/Licenses"
 cp DAISY/Games/Flowgorithm/data/Flowgorithm.exe "$contents/Resources/"
@@ -22,8 +22,8 @@ fi
 python3 - "$contents" <<'PY'
 import os, plistlib, sys
 d = dict(CFBundleExecutable="FlowgorithmARM", CFBundleIdentifier="local.flowgorithm.daisy.m1",
-         CFBundleName="Flowgorithm M1", CFBundlePackageType="APPL",
-         CFBundleShortVersionString="4.5.0", CFBundleVersion="7", LSAppNapIsDisabled=True,
+         CFBundleName="Flowgorithm", CFBundleDisplayName="Flowgorithm", CFBundlePackageType="APPL",
+         CFBundleShortVersionString="4.5.0", CFBundleVersion="8", LSAppNapIsDisabled=True,
          LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True,
          NSDisablePersistence=True, NSQuitAlwaysKeepsWindows=False)
 document_type = "org.flowgorithm.fprg"
@@ -45,9 +45,9 @@ PY
 test "$(lipo -archs "$contents/MacOS/FlowgorithmARM")" = arm64
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose "$app"
-if [[ -e "$destination/Flowgorithm M1.app" ]]; then
+if [[ -e "$destination/Flowgorithm.app" ]]; then
     echo "An app already exists in $destination. Move it or set FLOW_OUT to a new folder."
     exit 1
 fi
 mv "$app" "$destination/"
-echo "Built $destination/Flowgorithm M1.app"
+echo "Built $destination/Flowgorithm.app"
