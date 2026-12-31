@@ -4,7 +4,7 @@ This is an unofficial, free-of-charge compatibility project. The upstream author
 
 | Component | Version | License / source |
 |---|---|---|
-| Flowgorithm | 4.5.0 | © Devin Cook, freeware. [Official downloads](https://www.flowgorithm.org/download/) and [EULA](https://www.flowgorithm.org/documentation/Flowgorithm%20-%20EULA.pdf). The release contains the original Windows executable for version resources and its code converted into an ARM64 executable. |
+| Flowgorithm | 4.5.0 | © Devin Cook, freeware. [Official downloads](http://www.flowgorithm.org/download/) and [EULA](http://www.flowgorithm.org/about/Flowgorithm%20-%20EULA.pdf). The release contains the original Windows executable for version resources and its code converted into an ARM64 executable. |
 | DAISY | 1.3 | [PolyForm Noncommercial License 1.0.0](https://github.com/nullmoth/daisy/blob/v1.3/LICENSE). [Upstream source](https://github.com/nullmoth/daisy/tree/v1.3); changes in `daisy.patch`. |
 | Microsoft .NET NativeAOT and runtime | 8.0.34 | [MIT and third-party notices](https://github.com/dotnet/runtime/tree/v8.0.34); package notices included. |
 | Microsoft Windows Desktop assemblies | 8.0.22 | [MIT](https://github.com/dotnet/winforms); package license included. |

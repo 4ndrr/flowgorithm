@@ -1,0 +1,35 @@
+# Changelog
+
+All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm-m1/releases).
+
+## Build 5
+
+- Reduced memory consumption during editing and large diagram exports. Direct premultiplied-alpha compositing avoids intermediate viewport copies, and drawing into a bitmap uses only the intersected rows.
+- Large native image allocations now participate in .NET garbage-collection memory-pressure accounting. Temporary font-layout objects are released within their drawing operations.
+- Avoided redundant layout passes during editor refresh. The existing high-resolution display quality is retained automatically.
+- Opened a 3,000-assignment flowchart in the editor, scrolled the full diagram, zoomed in and out, and executed it to produce **3000**. Automated large-diagram exports were byte-identical to build 4.
+
+See the [benchmarks](docs/TESTING.md#measured-performance-on-the-m1).
+
+## Build 4
+
+- Open `.fprg` documents directly by double-clicking them in Finder, even when Flowgorithm M1 is already running.
+- Finder identifies the files as Flowgorithm Documents. Paths containing spaces and non-ASCII characters are supported.
+- Document requests wait until active dialogs close, and unsaved changes prompt for confirmation before replacing the current chart.
+
+## Build 3
+
+- Fixed a reproducible freeze when a valid `.fprg` file ends immediately after its final XML tag. Some editors save files without a final newline.
+- Regression tests open, save, reopen, execute and export diagrams containing 500 assignment blocks, including compact XML files with no final newline, at both 1× and 2× display scales.
+- Interactive tests include branching, function calls, console input and string manipulation.
+
+## Build 2
+
+- Retina rendering at 192 DPI on a 2× display, with sharper editor text, charts, menus and toolbar icons.
+- Transparent statement icons in the insertion palette and properties dialogs, including antialiased edges.
+- Safer handling of temporary bitmap copies, graphics contexts and failed drawing allocations.
+- The release contains the complete standalone app and has been retested on an Apple M1.
+
+## Build 1
+
+- Initial native ARM64 compatibility build.
