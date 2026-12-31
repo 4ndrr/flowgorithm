@@ -8,7 +8,7 @@
 
 Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. It is made for Windows. This project packages it as a standalone Mac app, compiled to native ARM64 code with [DAISY](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT.
 
-### [⬇ Download for Mac (DMG, 30 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg)
+### [⬇ Download for Mac (DMG, 45 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg)
 
 > [!NOTE]
 > This is an unofficial, experimental and noncommercial build. It is not affiliated with or endorsed by Devin Cook or the DAISY project. See [Credits and licensing](#credits-and-licensing).
@@ -54,7 +54,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 |---|---|
 | **Mac** | Apple Silicon. Tested on an M1; Intel Macs are not supported |
 | **macOS** | Built for macOS 13 or later. Tested on macOS 27.3 only |
-| **Disk space** | About 160 MB |
+| **Disk space** | About 285 MB |
 
 ## Known limitations
 
