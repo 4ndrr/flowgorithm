@@ -12,6 +12,7 @@ contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources/Licenses"
 cp DAISY/Games/Flowgorithm/data/Flowgorithm.exe "$contents/Resources/"
 cp Flow "$contents/MacOS/FlowgorithmARM"
+xcrun strip -S -x "$contents/MacOS/FlowgorithmARM"
 chmod 755 "$contents/MacOS/FlowgorithmARM"
 cp -R licenses/. "$contents/Resources/Licenses/"
 cp THIRD_PARTY_NOTICES.md "$contents/Resources/Licenses/"
@@ -22,7 +23,7 @@ python3 - "$contents" <<'PY'
 import os, plistlib, sys
 d = dict(CFBundleExecutable="FlowgorithmARM", CFBundleIdentifier="local.flowgorithm.daisy.m1",
          CFBundleName="Flowgorithm M1", CFBundlePackageType="APPL",
-         CFBundleShortVersionString="4.5.0", CFBundleVersion="6", LSAppNapIsDisabled=True,
+         CFBundleShortVersionString="4.5.0", CFBundleVersion="7", LSAppNapIsDisabled=True,
          LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True,
          NSDisablePersistence=True, NSQuitAlwaysKeepsWindows=False)
 document_type = "org.flowgorithm.fprg"

@@ -38,16 +38,23 @@
 +        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/System.Windows.Forms.dll", "--fix"], check=True)
 +        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/Flowgorithm.exe", "--flow-fix"], check=True)
 +        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/System.Drawing.Common.dll", "--image-fix"], check=True)
+@@ -855 +876 @@
+-    rsp += [f'--root:{aname(refs[n + ".dll"])}' for n in sorted(named) if n + '.dll' in refs]
++    rsp += [f'--root:{aname(refs[n + ".dll"])}' for n in sorted(named) if n + '.dll' in refs and n != 'system.private.corelib']
 @@ -877,0 +899,2 @@
 +    print("NativeAOT key",ck)
 +    if os.getenv("ONLY_CACHE") and not os.path.exists(os.path.join(buildcache.root(),"ilc",ck,"program.o")): sys.exit("Cache miss")
 --- a/kit/w64/ctl.h
 +++ b/kit/w64/ctl.h
-@@ -98,3 +98,3 @@
- @end
+@@ -73 +73 @@
+-    case 0x100: { int sh = g_key[0x10], ct = g_key[0x11], p = e->b; int l = eln(e, p), i = eline(e, l); switch (wp) { case 0x25: if (e->a != e->b && !sh) p = imin(e->a, e->b); else if (ct) { while (p > 0 && e->t[p - 1] == ' ') p--; while (p > 0 && e->t[p - 1] != ' ') p--; } else if (p > 0) p -= p > 1 && e->t[p - 1] == 10 && e->t[p - 2] == 13 ? 2 : 1; break; case 0x27: if (e->a != e->b && !sh) p = imax(e->a, e->b); else if (ct) { while (p < e->n && e->t[p] != ' ') p++; while (p < e->n && e->t[p] == ' ') p++; } else if (p < e->n) p += e->t[p] == 13 ? 2 : 1; break; case 0x24: p = ct ? 0 : i; break; case 0x23: p = ct ? e->n : i + elen(e, i); break; case 0x26: case 0x28: case 0x21: case 0x22: if (!ml) return 0; { crect(w, r); int st = wp < 0x23 ? imax(1, r[3] / lineh(w)) : 1, nl = l + (wp == 0x26 || wp == 0x21 ? -st : st); nl = imax(0, imin(nl, ecount(e) - 1)); int q = eline(e, nl); p = q + imin(p - i, elen(e, q)); } break;
++    case 0x100: { int sh = input_modifier(0x10), ct = input_modifier(0x11), p = e->b; int l = eln(e, p), i = eline(e, l); switch (wp) { case 0x25: if (e->a != e->b && !sh) p = imin(e->a, e->b); else if (ct) { while (p > 0 && e->t[p - 1] == ' ') p--; while (p > 0 && e->t[p - 1] != ' ') p--; } else if (p > 0) p -= p > 1 && e->t[p - 1] == 10 && e->t[p - 2] == 13 ? 2 : 1; break; case 0x27: if (e->a != e->b && !sh) p = imax(e->a, e->b); else if (ct) { while (p < e->n && e->t[p] != ' ') p++; while (p < e->n && e->t[p] == ' ') p++; } else if (p < e->n) p += e->t[p] == 13 ? 2 : 1; break; case 0x24: p = ct ? 0 : i; break; case 0x23: p = ct ? e->n : i + elen(e, i); break; case 0x26: case 0x28: case 0x21: case 0x22: if (!ml) return 0; { crect(w, r); int st = wp < 0x23 ? imax(1, r[3] / lineh(w)) : 1, nl = l + (wp == 0x26 || wp == 0x21 ? -st : st); nl = imax(0, imin(nl, ecount(e) - 1)); int q = eline(e, nl); p = q + imin(p - i, elen(e, q)); } break;
+@@ -75 +75 @@
+-    case 0x102: { if (ro || g_key[0x11]) return 0; uint16_t c = (uint16_t)wp; if (c == 8) { if (e->a == e->b && e->b > 0) e->a = e->b - (e->b > 1 && e->t[e->b - 1] == 10 && e->t[e->b - 2] == 13 ? 2 : 1); if (e->a != e->b) etext(w, 0, 0); return 0; } if (c == 13) { if (ml) { static const uint16_t nl[] = {13, 10}; etext(w, nl, 2); } return 0; } if (c < 32 && c != 9) return 0; if (c == 9 && !ml) return 0; if (w->style & 0x2000 && !(c >= '0' && c <= '9')) return 0; etext(w, &c, 1); return 0; }
++    case 0x102: { if (ro || input_modifier(0x11)) return 0; uint16_t c = (uint16_t)wp; if (c == 8) { if (e->a == e->b && e->b > 0) e->a = e->b - (e->b > 1 && e->t[e->b - 1] == 10 && e->t[e->b - 2] == 13 ? 2 : 1); if (e->a != e->b) etext(w, 0, 0); return 0; } if (c == 13) { if (ml) { static const uint16_t nl[] = {13, 10}; etext(w, nl, 2); } return 0; } if (c < 32 && c != 9) return 0; if (c == 9 && !ml) return 0; if (w->style & 0x2000 && !(c >= '0' && c <= '9')) return 0; etext(w, &c, 1); return 0; }
+@@ -99 +99 @@
 -static int popup_list(w64win *w, lst *l) { __block int r = -1; int x, y; cscreen(w, &x, &y); double H = w64_screen().height; w64_surface_flush(); on_main(^{ @autoreleasepool { NSMenu *mn = [[NSMenu alloc] init]; mn.autoenablesItems = NO; W64Pick *p = [W64Pick new]; p->pk = -1; NSMenuItem *cur_ = nil; for (int i = 0; i < l->n; i++) { NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:l->it[i].s ? ns(l->it[i].s) : [NSString stringWithFormat:@"%d", i + 1] action:@selector(pick:) keyEquivalent:@""]; it.target = p; it.tag = i; if (i == l->cur) { it.state = NSControlStateValueOn; cur_ = it; } [mn addItem:it]; } mn.minimumWidth = w->rw; mn.font = [NSFont menuFontOfSize:12]; [mn popUpMenuPositioningItem:cur_ atLocation:NSMakePoint(x, H - y - (cur_ ? 2 : w->rh)) inView:nil]; r = p->pk; } }); return r; }
 +static int popup_list(w64win *w, lst *l) { __block int r = -1; int x, y; cscreen(w, &x, &y); double H = w64_screen().height; w64_surface_flush(); on_main(^{ @autoreleasepool { NSMenu *mn = [[NSMenu alloc] init]; mn.autoenablesItems = NO; W64Pick *p = [W64Pick new]; p->pk = -1; NSMenuItem *cur_ = nil; for (int i = 0; i < l->n; i++) { NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:l->it[i].s ? ns(l->it[i].s) : [NSString stringWithFormat:@"%d", i + 1] action:@selector(pick:) keyEquivalent:@""]; it.target = p; it.tag = i; if (i == l->cur) { it.state = NSControlStateValueOn; cur_ = it; } [mn addItem:it]; } mn.minimumWidth = (double)w->rw / w64_ui_scale; mn.font = [NSFont menuFontOfSize:12]; [mn popUpMenuPositioningItem:cur_ atLocation:NSMakePoint((double)x / w64_ui_scale, (H - y - (cur_ ? 2 * w64_ui_scale : w->rh)) / w64_ui_scale) inView:nil]; r = p->pk; } }); return r; }
- static void cbsel(w64win *w, cmb *c, int i) { c->l.cur = i >= 0 && i < c->l.n ? i : -1; if (c->ed) { const uint16_t *s = c->l.cur >= 0 ? c->l.it[c->l.cur].s : 0; wsend(c->ed, 0xc, 0, (int64_t)(s ? s : u"")); wsend(c->ed, 0xb1, 0, -1); } inval(w, 0, 1, 0); }
 --- a/kit/w64/draw.h
 +++ b/kit/w64/draw.h
 @@ -57 +57 @@
@@ -177,11 +184,89 @@
 -    NSData *d = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:p]]; return d ? CFDataCreate(0, d.bytes, d.length) : 0; }
 +static CFDataRef read_file(const uint16_t *f) { @autoreleasepool { char p[4096]; if (!host_path(f, p, sizeof p)) return 0;
 +    NSData *d = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:p]]; return d ? CFDataCreate(0, d.bytes, d.length) : 0; } }
-@@ -309 +333,2 @@
+@@ -273,0 +298,46 @@
++/* Most WinForms paint clips are intersections of pixel-aligned rectangles.
++   Exact rectangles can be converted directly to HRGN bands without allocating
++   a full-window coverage bitmap. Fractional and curved paths keep the general
++   rasterized implementation. */
++static int reg_integer_rect(const greg *r, CGRect *out) {
++    if (r->t == 0) { *out = CGRectNull; return 1; }
++    if (r->t == 1) { *out = INF; return 1; }
++    if (r->t == 2) {
++        if (!r->p->n) { *out = CGRectNull; return 1; }
++        if (r->p->n != 4 || (r->p->ty[0] & 7) != 0 ||
++            (r->p->ty[1] & 7) != 1 || (r->p->ty[2] & 7) != 1 ||
++            (r->p->ty[3] & 7) != 1 || !(r->p->ty[3] & 0x80)) return 0;
++        PF a = r->p->pt[0], b = r->p->pt[1], c = r->p->pt[2], d = r->p->pt[3];
++        int rect = (a.y == b.y && b.x == c.x && c.y == d.y && d.x == a.x) ||
++                   (a.x == b.x && b.y == c.y && c.x == d.x && d.y == a.y);
++        if (!rect || !isfinite(a.x) || !isfinite(a.y) || !isfinite(c.x) || !isfinite(c.y) ||
++            a.x != floorf(a.x) || a.y != floorf(a.y) ||
++            c.x != floorf(c.x) || c.y != floorf(c.y) ||
++            fabsf(a.x) > 4194304 || fabsf(a.y) > 4194304 ||
++            fabsf(c.x) > 4194304 || fabsf(c.y) > 4194304) return 0;
++        *out = CGRectMake(fminf(a.x, c.x), fminf(a.y, c.y), fabsf(c.x - a.x), fabsf(c.y - a.y));
++        if (CGRectIsEmpty(*out)) *out = CGRectNull;
++        return 1;
++    }
++    CGRect a, b;
++    if (!reg_integer_rect(r->a, &a) || !reg_integer_rect(r->b, &b)) return 0;
++    CGRect overlap = CGRectIntersection(a, b);
++    if (r->op == 1) {
++        *out = CGRectIsEmpty(overlap) ? CGRectNull : overlap;
++        return 1;
++    }
++    if (r->op == 2) {
++        if (CGRectIsNull(a) || CGRectContainsRect(b, a)) { *out = b; return 1; }
++        if (CGRectIsNull(b) || CGRectContainsRect(a, b)) { *out = a; return 1; }
++        CGRect joined = CGRectUnion(a, b);
++        double covered = a.size.width * a.size.height + b.size.width * b.size.height;
++        if (!CGRectIsNull(overlap)) covered -= overlap.size.width * overlap.size.height;
++        if (joined.size.width * joined.size.height == covered) { *out = joined; return 1; }
++    }
++    if (r->op == 4 || r->op == 5) {
++        if (r->op == 5) { CGRect swap = a; a = b; b = swap; }
++        if (CGRectIsEmpty(overlap)) { *out = a; return 1; }
++        if (CGRectContainsRect(b, a)) { *out = CGRectNull; return 1; }
++    }
++    return 0;
++}
+@@ -277,0 +348,11 @@
++    CGRect rectangle;
++    if (reg_integer_rect(r, &rectangle)) {
++        CGRect clipped = CGRectIntersection(rectangle, CGRectMake(bx, by, bw, bh));
++        if (!CGRectIsEmpty(clipped)) {
++            int x = clipped.origin.x - bx, y = clipped.origin.y - by;
++            int width = clipped.size.width, height = clipped.size.height;
++            for (int row = 0; row < height; row++)
++                memset(c + (size_t)(y + row) * bw + x, 255, width);
++        }
++        return c;
++    }
+@@ -287 +368,3 @@
+-    CGRect b = reg_box(r); if (r->t != 3 || CGRectIsNull(b) || CGRectEqualToRect(b, INF)) return b;
++    CGRect b;
++    if (reg_integer_rect(r, &b)) return b;
++    b = reg_box(r); if (r->t != 3 || CGRectIsNull(b) || CGRectEqualToRect(b, INF)) return b;
+@@ -295 +378,12 @@
+-    *n = 0; CGRect b = reg_bounds(r); if (CGRectIsNull(b)) return 0; if (CGRectEqualToRect(b, INF)) { int32_t *o = malloc(16); o[0] = -4194304; o[1] = -4194304; o[2] = 4194304; o[3] = 4194304; *n = 1; return o; }
++    *n = 0;
++    CGRect b;
++    if (reg_integer_rect(r, &b)) {
++        if (CGRectIsEmpty(b)) return 0;
++        int32_t *rect = malloc(4 * sizeof *rect);
++        if (!rect) return 0;
++        rect[0] = CGRectGetMinX(b); rect[1] = CGRectGetMinY(b);
++        rect[2] = CGRectGetMaxX(b); rect[3] = CGRectGetMaxY(b);
++        *n = 1;
++        return rect;
++    }
++    b = reg_bounds(r); if (CGRectIsNull(b)) return 0; if (CGRectEqualToRect(b, INF)) { int32_t *o = malloc(16); o[0] = -4194304; o[1] = -4194304; o[2] = 4194304; o[3] = 4194304; *n = 1; return o; }
+@@ -309 +403,2 @@
 -static float pagef(gg *g) { return unit_px(g->unit, 96) * g->scale; }
 +static float graphics_dpi(gg *g) { return g && g->img ? g->img->dpx : 96 * w64_ui_scale; }
 +static float pagef(gg *g) { return unit_px(g->unit, graphics_dpi(g)) * g->scale; }
-@@ -327 +352,7 @@
+@@ -327 +422,7 @@
 -    if (g->img) { img_pull(g->img); c = bgra(g->img->px, g->img->w, g->img->h); cw = g->img->w; ch = g->img->h; ox = 0; oy = 0; }
 +    if (g->img) {
 +        /* Drawing into an existing image needs only the intersected rows.
@@ -190,49 +275,49 @@
 +        c = bgra(g->img->px + (size_t)by * g->img->w, g->img->w, bh);
 +        cw = g->img->w; ch = bh; ox = 0; oy = by;
 +    }
-@@ -330,0 +362 @@
+@@ -330,0 +432 @@
 +    uint8_t *mask_storage=NULL;
-@@ -333,0 +366 @@
+@@ -333,0 +436 @@
 +        if ((g->clip && g->clip->t != 1 && !m) || (extra && extra->t != 1 && !e)) { free(m); free(e); CGContextRelease(c); free(buf); return; }
-@@ -337 +370 @@
+@@ -337 +440 @@
 -        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); free(m);
 +        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); mask_storage=m;
-@@ -346 +379 @@
+@@ -346 +449 @@
 -    CGContextRelease(c);
 +    CGContextRelease(c); free(mask_storage);
-@@ -348,2 +381 @@
+@@ -348,2 +451 @@
 -    for (size_t i = 0; i < (size_t)bw * bh; i++) buf[i] = unpm(buf[i]);
 -    w64_argb(g->dc, bx, by, bw, bh, buf, bw, bh, 0); free(buf);
 +    w64_argb_premultiplied(g->dc, bx, by, bw, bh, buf, NULL); free(buf);
-@@ -380,2 +412,4 @@
+@@ -380,2 +482,4 @@
 -    case 2: { if (!b->tex) break; CGContextSaveGState(c); CGContextConcatCTM(c, b->xf); CGImageRef im = cgimg(b->tex, 1);
 -        if (b->wrap == 4) { CGImageRef one = cgimg(b->tex, 0); CGContextTranslateCTM(c, 0, b->tex->h); CGContextScaleCTM(c, 1, -1); CGContextDrawImage(c, CGRectMake(0, 0, b->tex->w, b->tex->h), one); CGImageRelease(one); }
 +    case 2: { if (!b->tex) break;
 +        CGImageRef im = cgimg(b->tex, b->wrap != 4); if (!im) break;
 +        CGContextSaveGState(c); CGContextConcatCTM(c, b->xf);
 +        if (b->wrap == 4) { CGContextTranslateCTM(c, 0, b->tex->h); CGContextScaleCTM(c, 1, -1); CGContextDrawImage(c, CGRectMake(0, 0, b->tex->w, b->tex->h), im); }
-@@ -466 +500,2 @@
+@@ -466 +570,2 @@
 -    /* an image's Graphics: a memory DC over a copy of the pixels, written back by ReleaseDC */
 +    if (g->hdc) return ObjectBusy;
 +    /* Image-backed GDI uses premultiplied BGRA, preserving untouched alpha and antialiased GDI text. */
-@@ -468,2 +503,3 @@
+@@ -468,2 +573,3 @@
 -    if (!cc || !so) return NotImplemented; gimg *m = g->img; img_pull(m); gobj *b = w64_new_bitmap(m->w, m->h); if (!b || !b->bits) return OutOfMemory;
 -    for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v = unpm(m->px[(size_t)y * m->w + x]); memcpy(b->bits + (size_t)y * b->stride + 4 * x, &v, 4); }
 +    if (!cc || !so) return NotImplemented; gimg *m = g->img; if (!m) return InvalidParameter; img_pull(m); gobj *b = w64_new_bitmap(m->w, m->h); if (!b || !b->bits) return OutOfMemory;
 +    b->alpha_dc = !!(m->fmt & 0x40000);
 +    for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v = m->px[(size_t)y * m->w + x]; if (!b->alpha_dc) v = unpm(v); memcpy(b->bits + (size_t)y * b->stride + 4 * x, &v, 4); }
-@@ -473 +509 @@
+@@ -473 +579 @@
 -        for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v; memcpy(&v, b->bits + (size_t)y * b->stride + 4 * x, 4); m->px[(size_t)y * m->w + x] = v | 0xff000000u; }
 +        for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v; memcpy(&v, b->bits + (size_t)y * b->stride + 4 * x, 4); m->px[(size_t)y * m->w + x] = b->alpha_dc ? v : v | 0xff000000u; }
-@@ -487,2 +523,2 @@
+@@ -487,2 +593,2 @@
 -W64(gdiplus, GdipGetDpiX, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpx : 96; return Ok; }
 -W64(gdiplus, GdipGetDpiY, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpy : 96; return Ok; }
 +W64(gdiplus, GdipGetDpiX, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = graphics_dpi(g); return Ok; }
 +W64(gdiplus, GdipGetDpiY, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpy : 96 * w64_ui_scale; return Ok; }
-@@ -904 +940 @@
+@@ -904 +1010 @@
 -W64(gdiplus, GdipCreateBitmapFromGraphics, int, int w, int h, gg *g, gimg **o) { int r = w_gdiplus_GdipCreateBitmapFromScan0(w, h, 0, FPA, 0, o); if (!r && g && g->kind == K_G && g->img) { (*o)->dpx = g->img->dpx; (*o)->dpy = g->img->dpy; } return r; }
 +W64(gdiplus, GdipCreateBitmapFromGraphics, int, int w, int h, gg *g, gimg **o) { int r = w_gdiplus_GdipCreateBitmapFromScan0(w, h, 0, FPA, 0, o); if (!r && g && g->kind == K_G) { (*o)->dpx = graphics_dpi(g); (*o)->dpy = g->img ? g->img->dpy : graphics_dpi(g); } return r; }
-@@ -925,2 +961,5 @@
+@@ -925,2 +1031,5 @@
 -W64(gdiplus, GdipCreateHICONFromBitmap, int, gimg *m, gobj **o) { CHK(m, K_IMG); OUT(o); CGImageRef im = cgimg(m, 0); CFMutableDataRef d = CFDataCreateMutable(0, 0);
 -    CGImageDestinationRef ds = CGImageDestinationCreateWithData(d, CFSTR("public.png"), 1, 0); CGImageDestinationAddImage(ds, im, 0); CGImageDestinationFinalize(ds); CFRelease(ds); CGImageRelease(im);
 +W64(gdiplus, GdipCreateHICONFromBitmap, int, gimg *m, gobj **o) { CHK(m, K_IMG); OUT(o); CGImageRef im = cgimg(m, 0); if (!im) return OutOfMemory; CFMutableDataRef d = CFDataCreateMutable(0, 0);
@@ -240,21 +325,21 @@
 +    if (!ds) { if (d) CFRelease(d); CGImageRelease(im); return OutOfMemory; }
 +    CGImageDestinationAddImage(ds, im, 0); BOOL ok = CGImageDestinationFinalize(ds); CFRelease(ds); CGImageRelease(im);
 +    if (!ok) { CFRelease(d); return GenericError; }
-@@ -974 +1013,3 @@
+@@ -974 +1083,3 @@
 -    gimg *t = img_new(w, h, FPA); if (!t) return OutOfMemory; CGImageRef im = cgimg(m, 0); CGContextRef c = bgra(t->px, w, h); CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
 +    gimg *t = img_new(w, h, FPA); if (!t) return OutOfMemory; CGImageRef im = cgimg(m, 0); CGContextRef c = bgra(t->px, w, h);
 +    if (!im || !c) { if (im) CGImageRelease(im); if (c) CGContextRelease(c); img_free(t); return OutOfMemory; }
 +    CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
-@@ -1028 +1069,3 @@
+@@ -1028 +1139,3 @@
 -    CGImageRef im = cgimg(m, 0); if (ds) { CGImageDestinationAddImage(ds, im, opt); if (!CGImageDestinationFinalize(ds)) CFDataSetLength(d, 0); CFRelease(ds); } CGImageRelease(im); CFRelease(opt);
 +    CGImageRef im = cgimg(m, 0);
 +    if (ds) { if (im) { CGImageDestinationAddImage(ds, im, opt); if (!CGImageDestinationFinalize(ds)) CFDataSetLength(d, 0); } CFRelease(ds); }
 +    if (im) CGImageRelease(im); CFRelease(opt);
-@@ -1036 +1079,2 @@
+@@ -1036 +1149,2 @@
 -    BOOL ok = [[NSData dataWithBytes:CFDataGetBytePtr(d) length:CFDataGetLength(d)] writeToFile:[NSString stringWithUTF8String:p] atomically:YES]; CFRelease(d); return ok ? Ok : Win32Error; }
 +    BOOL ok; @autoreleasepool { ok = [(NSData *)d writeToFile:[NSString stringWithUTF8String:p] atomically:YES]; }
 +    CFRelease(d); return ok ? Ok : Win32Error; }
-@@ -1077 +1121,12 @@
+@@ -1077 +1191,12 @@
 -    CGImageRef all = cgimg(src, 0), im = CGImageCreateWithImageInRect(all, CGRectMake(X, Y, W, H)); CGImageRelease(all);
 +    /* WinForms PictureBox -> buffered memory DC. Copy the original pixels
 +       at 1:1, including the intersection with the graphics clip. */
@@ -268,31 +353,31 @@
 +    }
 +    CGImageRef im = cgimg_region(src, X, Y, W, H, 0);
 +    if (!im) { if (src != m) img_free(src); return OutOfMemory; }
-@@ -1105 +1160 @@
+@@ -1105 +1230 @@
 -static int family_exists(CFStringRef name) { CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)@{(id)kCTFontFamilyNameAttribute: (id)mac_family(name)});
 +static int family_exists(CFStringRef name) { @autoreleasepool { CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)@{(id)kCTFontFamilyNameAttribute: (id)mac_family(name)});
-@@ -1107 +1162 @@
+@@ -1107 +1232 @@
 -    CFStringRef got = CTFontDescriptorCopyAttribute(m, kCTFontFamilyNameAttribute); int ok = got && CFStringCompare(got, mac_family(name), kCFCompareCaseInsensitive) == 0; if (got) CFRelease(got); CFRelease(m); return ok; }
 +    CFStringRef got = CTFontDescriptorCopyAttribute(m, kCTFontFamilyNameAttribute); int ok = got && CFStringCompare(got, mac_family(name), kCFCompareCaseInsensitive) == 0; if (got) CFRelease(got); CFRelease(m); return ok; } }
-@@ -1109 +1164 @@
+@@ -1109 +1234 @@
 -static CTFontRef ctfont(CFStringRef fam, int style, CGFloat size) {
 +static CTFontRef ctfont(CFStringRef fam, int style, CGFloat size) { @autoreleasepool {
-@@ -1112 +1167 @@
+@@ -1112 +1237 @@
 -    CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)a); CTFontRef f = CTFontCreateWithFontDescriptor(d, size > 0 ? size : 12, 0); CFRelease(d); return f; }
 +    CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)a); CTFontRef f = CTFontCreateWithFontDescriptor(d, size > 0 ? size : 12, 0); CFRelease(d); return f; } }
-@@ -1154 +1209 @@
+@@ -1154 +1279 @@
 -W64(gdiplus, GdipGetFontHeight, int, gfont *f, gg *g, float *h) { CHK(f, K_FONT); OUT(h); float px = line_px(f, 96); *h = g && g->kind == K_G ? px / pagef(g) : px; return Ok; }
 +W64(gdiplus, GdipGetFontHeight, int, gfont *f, gg *g, float *h) { CHK(f, K_FONT); OUT(h); float px = line_px(f, graphics_dpi(g)); *h = g && g->kind == K_G ? px / pagef(g) : px; return Ok; }
-@@ -1168 +1223 @@
+@@ -1168 +1293 @@
 -W64(gdiplus, GdipGetLogFontW, int, gfont *f, gg *g, uint8_t *lf) { CHK(f, K_FONT); OUT(lf); memset(lf, 0, 92); float dpi = g && g->kind == K_G && g->img ? g->img->dpy : 96;
 +W64(gdiplus, GdipGetLogFontW, int, gfont *f, gg *g, uint8_t *lf) { CHK(f, K_FONT); OUT(lf); memset(lf, 0, 92); float dpi = graphics_dpi(g);
-@@ -1198 +1253 @@
+@@ -1198 +1323 @@
 -static void lay(layout_t *L, const uint16_t *s, int n, gfont *f, gg *g, RF box, gsf *sf) {
 +static void lay(layout_t *L, const uint16_t *s, int n, gfont *f, gg *g, RF box, gsf *sf) { @autoreleasepool {
-@@ -1204 +1259 @@
+@@ -1204 +1329 @@
 -    L->em = em_px(f, 96) / (g ? pagef(g) : 1); L->font = ctfont(f->fam->name, f->style, L->em);
 +    L->em = em_px(f, graphics_dpi(g)) / (g ? pagef(g) : 1); L->font = ctfont(f->fam->name, f->style, L->em);
-@@ -1236 +1291 @@
+@@ -1236 +1361 @@
 -}
 +} }
 --- a/kit/w64/managed.c
@@ -543,10 +628,57 @@
 +}
 --- a/kit/w64/user32.m
 +++ b/kit/w64/user32.m
-@@ -85 +85 @@
+@@ -22,0 +23,26 @@
++#ifdef DAISY_MANAGED
++// Cocoa may drain a press and release before WinForms reads the first
++// message. Preserve the modifiers and character of each queued input.
++enum { FLOW_INPUT_VALID = 0x80000000u, FLOW_INPUT_NATIVE = 0x40000000u,
++       FLOW_INPUT_SHIFT = 0x10000, FLOW_INPUT_CTRL = 0x20000, FLOW_INPUT_ALT = 0x40000 };
++static _Thread_local uint32_t flow_event_input, flow_current_input;
++static uint16_t flow_event_vk, flow_pressed_vk[128];
++static uint32_t flow_live_modifiers(void) {
++    return (g_key[0x10] ? FLOW_INPUT_SHIFT : 0) |
++           (g_key[0x11] ? FLOW_INPUT_CTRL : 0) |
++           (g_key[0x12] ? FLOW_INPUT_ALT : 0);
++}
++static uint32_t flow_snapshot(uint32_t message) {
++    if (message >= 0x100 && message <= 0x109 && flow_event_input) return flow_event_input;
++    if ((message >= 0x100 && message <= 0x109) || (message >= 0x200 && message <= 0x20e))
++        return FLOW_INPUT_VALID | flow_live_modifiers();
++    return 0;
++}
++#endif
++static int input_modifier(int vk) {
++#ifdef DAISY_MANAGED
++    if (flow_current_input & FLOW_INPUT_VALID)
++        return (flow_current_input & (FLOW_INPUT_SHIFT << (vk - 0x10))) != 0;
++#endif
++    return (g_key[vk] & 0x80) != 0;
++}
+@@ -44 +70,7 @@
+-static void postt(uint32_t tid, w64win *w, uint32_t m, uint64_t wp, int64_t lp) { wake_for(tid); pthread_mutex_lock(&g_m); if (g_qw - g_qr < 4096) { g_qt[g_qw % 4096] = tid; msg64 *x = &g_q[g_qw++ % 4096]; x->h = w; x->m = m; x->w = wp; x->l = lp; x->t = (uint32_t)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000); x->x = (int)g_mx; x->y = (int)g_my; } else fprintf(stderr, "user32: message queue full\n"); pthread_cond_broadcast(&g_qc); pthread_mutex_unlock(&g_m); void w64_wake(void); w64_wake(); }
++static void postt(uint32_t tid, w64win *w, uint32_t m, uint64_t wp, int64_t lp) { wake_for(tid); pthread_mutex_lock(&g_m); if (g_qw - g_qr < 4096) { g_qt[g_qw % 4096] = tid; msg64 *x = &g_q[g_qw++ % 4096]; x->h = w; x->m = m;
++#ifdef DAISY_MANAGED
++    x->pad = flow_snapshot(m);
++#else
++    x->pad = 0;
++#endif
++    x->w = wp; x->l = lp; x->t = (uint32_t)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000); x->x = (int)g_mx; x->y = (int)g_my; } else fprintf(stderr, "user32: message queue full\n"); pthread_cond_broadcast(&g_qc); pthread_mutex_unlock(&g_m); void w64_wake(void); w64_wake(); }
+@@ -85 +117 @@
 -- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = c.origin.x, y = w64_screen().height - c.origin.y - c.size.height; post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)c.size.width << 32 | (uint32_t)(int)c.size.height)); }
 +- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = lround(c.origin.x * w64_ui_scale), y = lround(w64_screen().height - (c.origin.y + c.size.height) * w64_ui_scale); post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)lround(c.size.width * w64_ui_scale) << 32 | (uint32_t)(int)lround(c.size.height * w64_ui_scale))); }
-@@ -102,0 +103,34 @@
+@@ -98 +130,9 @@
+-static uint8_t g_code[256]; static void keyev(w64win *w, int code, int down, int rep) { uint32_t vk = km[code & 127][0], sc = km[code & 127][1]; if (!vk) return; if (w64_input_tap) w64_input_tap(0, (int)((sc & 0xff) | (sc > 0xff ? 0x80 : 0)), down); g_code[vk & 255] = code & 127; uint32_t g = vk >= 0xa0 && vk <= 0xa1 ? 0x10 : vk >= 0xa2 && vk <= 0xa3 ? 0x11 : vk >= 0xa4 && vk <= 0xa5 ? 0x12 : vk; if (down && !g_key[vk]) { g_tog[vk] ^= 1; if (g != vk) g_tog[g] ^= 1; } g_key[vk] = down ? 0x80 : 0; if (g != vk) { uint32_t l = g == 0x10 ? 0xa0 : g == 0x11 ? 0xa2 : 0xa4; g_key[g] = (g_key[l] | g_key[l + 1]) & 0x80; } int sys = g == 0x12 || (g_key[0x12] && g != 0x11); rawpush(1, 0, 0, 0, 0, g, sc, !down); post(w, (sys ? 0x104 : 0x100) + !down, g, 1 | (int64_t)(sc & 0xff) << 16 | (int64_t)(sc >> 8) << 24 | (rep ? 1ll << 30 : 0) | (down ? 0 : 3ll << 30)); }
++static uint8_t g_code[256]; static void keyev(w64win *w, int code, int down, int rep) { uint32_t vk = km[code & 127][0], sc = km[code & 127][1];
++#ifdef DAISY_MANAGED
++    if (flow_event_vk) vk = flow_event_vk;
++#endif
++    if (!vk) return; if (w64_input_tap) w64_input_tap(0, (int)((sc & 0xff) | (sc > 0xff ? 0x80 : 0)), down); g_code[vk & 255] = code & 127; uint32_t g = vk >= 0xa0 && vk <= 0xa1 ? 0x10 : vk >= 0xa2 && vk <= 0xa3 ? 0x11 : vk >= 0xa4 && vk <= 0xa5 ? 0x12 : vk; if (down && !g_key[vk]) { g_tog[vk] ^= 1; if (g != vk) g_tog[g] ^= 1; } g_key[vk] = down ? 0x80 : 0; if (g != vk) { uint32_t l = g == 0x10 ? 0xa0 : g == 0x11 ? 0xa2 : 0xa4; g_key[g] = (g_key[l] | g_key[l + 1]) & 0x80; } int sys = g == 0x12 || (g_key[0x12] && g != 0x11); rawpush(1, 0, 0, 0, 0, g, sc, !down);
++#ifdef DAISY_MANAGED
++    if ((flow_event_input & FLOW_INPUT_NATIVE) && (flow_event_input & 0xffff)) sys = 0;
++#endif
++    post(w, (sys ? 0x104 : 0x100) + !down, g, 1 | (int64_t)(sc & 0xff) << 16 | (int64_t)(sc >> 8) << 24 | (rep ? 1ll << 30 : 0) | (down ? 0 : 3ll << 30)); }
+@@ -102,0 +143,34 @@
 +#ifdef DAISY_MANAGED
 +/* Finder delivers documents as Cocoa application events, including at a cold
 +   launch. Keep them pending until the WinForms editor can consume them. */
@@ -581,7 +713,7 @@
 +    NSApp.delegate = delegate;
 +}
 +#endif
-@@ -128,0 +163,13 @@
+@@ -128,0 +203,39 @@
 +#ifdef DAISY_MANAGED
 +void w64_init_ui_scale(void) {
 +    const char *override = getenv("FLOW_UI_SCALE");
@@ -595,13 +727,102 @@
 +#ifdef DAISY_MANAGED
 +static BOOL flow_menu_key(NSEvent *event, w64win *window);
 +#endif
-@@ -133 +180,4 @@
++#ifdef DAISY_MANAGED
++static uint16_t flow_logical_key(NSEvent *event) {
++    // Virtual letter keys follow the active layout (AZERTY, QWERTZ, etc.).
++    NSString *characters = [event.charactersIgnoringModifiers uppercaseString];
++    if (characters.length == 1) {
++        uint16_t key = [characters characterAtIndex:0];
++        if (key >= 'A' && key <= 'Z') return key;
++    }
++    return km[event.keyCode & 127][0];
++}
++static void flow_sync_modifiers(w64win *w, NSEvent *event) {
++    NSEventModifierFlags flags = event.modifierFlags;
++    const NSEventModifierFlags masks[] = { NSEventModifierFlagShift,
++        NSEventModifierFlagCommand | NSEventModifierFlagControl, NSEventModifierFlagOption };
++    const int scan[] = { 0x2a, 0x1d, 0x38 };
++    for (int i = 0; i < 3; i++) {
++        int vk = 0x10 + i, left = 0xa0 + i * 2;
++        BOOL down = (flags & masks[i]) != 0;
++        if (down == (g_key[vk] != 0)) continue;
++        g_key[vk] = g_key[left] = down ? 0x80 : 0;
++        g_key[left + 1] = 0;
++        uint32_t message = i == 2 ? 0x104 : 0x100;
++        post(w, message + !down, vk, 1 | (int64_t)scan[i] << 16 | (down ? 0 : 3ll << 30));
++    }
++}
++#endif
+@@ -133 +246,7 @@
 -        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height;
 +        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height * w64_ui_scale; p.x *= w64_ui_scale; p.y *= w64_ui_scale;
 +#ifdef DAISY_MANAGED
++            if (e.type == NSEventTypeKeyDown || e.type == NSEventTypeKeyUp ||
++                e.type == NSEventTypeFlagsChanged || (NSEventMaskFromType(e.type) & W64_MOUSE_EVENTS))
++                flow_sync_modifiers(w, e);
 +            if (flow_menu_key(e, w)) continue;
 +#endif
-@@ -191,0 +242,242 @@
+@@ -134,0 +254,29 @@
++#ifdef DAISY_MANAGED
++            case NSEventTypeKeyDown: {
++                BOOL command = (e.modifierFlags & NSEventModifierFlagCommand) != 0;
++                uint16_t vk = flow_logical_key(e);
++                if (command && (vk == 'Q' || vk == 'H')) break; // macOS Quit and Hide
++                uint16_t character = e.characters.length ? [e.characters characterAtIndex:0] : 0;
++                if (character < 32 || character >= 0xf700 || character == 127 || g_key[0x11]) character = 0;
++                uint32_t modifiers = flow_live_modifiers();
++                if (character) modifiers &= ~FLOW_INPUT_ALT; // Option-generated text
++                flow_event_input = FLOW_INPUT_VALID | FLOW_INPUT_NATIVE | modifiers | character;
++                g_typed[e.keyCode & 127] = character;
++                flow_event_vk = flow_pressed_vk[e.keyCode & 127] = vk;
++                keyev(w, e.keyCode, 1, e.isARepeat);
++                flow_event_vk = 0;
++                flow_event_input = 0;
++                fwd = 0;
++                break;
++            }
++            case NSEventTypeKeyUp:
++                flow_event_vk = flow_pressed_vk[e.keyCode & 127];
++                flow_pressed_vk[e.keyCode & 127] = 0;
++                keyev(w, e.keyCode, 0, 0);
++                flow_event_vk = 0;
++                fwd = 0;
++                break;
++            case NSEventTypeFlagsChanged:
++                if (e.keyCode == 57) keyev(w, e.keyCode, !g_key[0x14], 0);
++                break;
++#else
+@@ -138,0 +287 @@
++#endif
+@@ -166 +315,26 @@
+-U(TranslateMessage, int, msg64 *m) { if (m->m != 0x100 || (g_key[0x11] && !(g_key[0x12]))) { if (m->m == 0x100 && g_key[0x11] && m->w >= 'A' && m->w <= 'Z') post(m->h, 0x102, m->w - 64, m->l); return m->m == 0x100; } { uint16_t ty = g_typed[g_code[m->w & 255]]; if (ty) { post(m->h, 0x102, ty, m->l); return 1; } } uint32_t k = (uint32_t)m->w; int sh = g_key[0x10] != 0; uint32_t c = k >= 'A' && k <= 'Z' ? (sh ? k : k + 32) : k >= '0' && k <= '9' ? (sh ? ")!@#$%^&*("[k - '0'] : k) : k == 0x20 || k == 8 || k == 13 || k == 27 || k == 9 ? k : 0; if (!c) { static const char *t = "\xba;:\xbb=+\xbc,<\xbd-_\xbe.>\xbf/?\xc0`~\xdb[{\xdc\\|\xdd]}\xde'\""; for (int i = 0; t[i]; i += 3) if ((uint8_t)t[i] == k) c = t[i + 1 + sh]; } if (c) post(m->h, 0x102, c, m->l); return c != 0; }
++static void translated_character(msg64 *message, uint32_t character) {
++#ifdef DAISY_MANAGED
++    flow_event_input = (flow_current_input & FLOW_INPUT_VALID)
++        ? flow_current_input & (FLOW_INPUT_VALID | FLOW_INPUT_SHIFT | FLOW_INPUT_CTRL | FLOW_INPUT_ALT)
++        : 0;
++#endif
++    post(message->h, 0x102, character, message->l);
++#ifdef DAISY_MANAGED
++    flow_event_input = 0;
++#endif
++}
++U(TranslateMessage, int, msg64 *m) {
++    int ctrl = g_key[0x11] != 0, alt = g_key[0x12] != 0, sh = g_key[0x10] != 0;
++    uint32_t input = 0;
++    int captured = 0;
++#ifdef DAISY_MANAGED
++    input = (m->pad & FLOW_INPUT_VALID) ? m->pad : flow_current_input;
++    flow_current_input = input;
++    if (input & FLOW_INPUT_VALID) {
++        ctrl = (input & FLOW_INPUT_CTRL) != 0;
++        alt = (input & FLOW_INPUT_ALT) != 0;
++        sh = (input & FLOW_INPUT_SHIFT) != 0;
++        captured = (input & FLOW_INPUT_NATIVE) != 0;
++    }
++#endif
++    if (m->m != 0x100 || (ctrl && !alt)) { if (m->m == 0x100 && ctrl && m->w >= 'A' && m->w <= 'Z') translated_character(m, (uint32_t)m->w - 64); return m->m == 0x100; } { uint16_t ty = captured ? (uint16_t)input : g_typed[g_code[m->w & 255]]; if (ty) { translated_character(m, ty); return 1; } } uint32_t k = (uint32_t)m->w; if (captured && k != 8 && k != 9 && k != 13 && k != 27) return 0; uint32_t c = k >= 'A' && k <= 'Z' ? (sh ? k : k + 32) : k >= '0' && k <= '9' ? (sh ? ")!@#$%^&*("[k - '0'] : k) : k == 0x20 || k == 8 || k == 13 || k == 27 || k == 9 ? k : 0; if (!c) { static const char *t = "\xba;:\xbb=+\xbc,<\xbd-_\xbe.>\xbf/?\xc0`~\xdb[{\xdc\\|\xdd]}\xde'\""; for (int i = 0; t[i]; i += 3) if ((uint8_t)t[i] == k) c = t[i + 1 + sh]; } if (c) translated_character(m, c); return c != 0; }
+@@ -191,0 +366,355 @@
 +#ifdef DAISY_MANAGED
 +/* Returned UTF-16 storage is valid until the next successful dequeue.
 +   This entry point is called only by the editor's WinForms UI timer. */
@@ -755,6 +976,119 @@
 +    [bar insertItem:app atIndex:0];
 +}
 +
++// Each function has its own page, fitted to the currently selected paper.
++@interface FlowPrintView : NSView {
++    NSArray<NSImage *> *_pages;
++}
++- (instancetype)initWithPages:(NSArray<NSImage *> *)pages;
++@end
++@implementation FlowPrintView
++- (instancetype)initWithPages:(NSArray<NSImage *> *)pages {
++    self = [super initWithFrame:NSMakeRect(0, 0, 500, 700)];
++    if (self) _pages = [pages copy];
++    return self;
++}
++- (void)dealloc { [_pages release]; [super dealloc]; }
++- (BOOL)isFlipped { return YES; }
++- (NSSize)pageSize {
++    NSPrintInfo *info = [NSPrintOperation currentOperation].printInfo;
++    if (!info) info = [NSPrintInfo sharedPrintInfo];
++    return NSMakeSize(MAX(1, info.paperSize.width - info.leftMargin - info.rightMargin),
++                      MAX(1, info.paperSize.height - info.topMargin - info.bottomMargin));
++}
++- (BOOL)knowsPageRange:(NSRangePointer)range {
++    NSSize size = [self pageSize];
++    [self setFrameSize:NSMakeSize(size.width, size.height * _pages.count)];
++    *range = NSMakeRange(1, _pages.count);
++    return YES;
++}
++- (NSRect)rectForPage:(NSInteger)page {
++    NSSize size = [self pageSize];
++    return NSMakeRect(0, size.height * (page - 1), size.width, size.height);
++}
++- (void)drawRect:(NSRect)dirty {
++    NSSize size = [self pageSize];
++    for (NSUInteger i = 0; i < _pages.count; ++i) {
++        NSRect page = NSMakeRect(0, size.height * i, size.width, size.height);
++        if (!NSIntersectsRect(page, dirty)) continue;
++        NSImage *image = _pages[i];
++        CGFloat scale = MIN(size.width / image.size.width, size.height / image.size.height);
++        NSSize fitted = NSMakeSize(image.size.width * scale, image.size.height * scale);
++        NSRect target = NSMakeRect((size.width - fitted.width) / 2, page.origin.y,
++                                  fitted.width, fitted.height);
++        [image drawInRect:target fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
++                 fraction:1 respectFlipped:YES hints:nil];
++    }
++}
++@end
++
++// CoreSVG ignores the relative baseline of nested tspans in this
++// renderer's output. Give each line an explicit baseline and convert the
++// Windows point size at the current graphics DPI to SVG pixel units.
++static NSData *flow_print_svg(NSString *svg) {
++    NSError *error = nil;
++    NSXMLDocument *document = [[[NSXMLDocument alloc] initWithXMLString:svg
++        options:NSXMLNodeLoadExternalEntitiesNever error:&error] autorelease];
++    if (!document) return nil;
++    NSArray<NSXMLNode *> *captions = [document nodesForXPath:@"//*[local-name()='text']" error:&error];
++    if (!captions) return nil;
++    for (NSXMLElement *caption in captions) {
++        NSArray<NSXMLElement *> *lines = [caption elementsForLocalName:@"tspan" URI:@"http://www.w3.org/2000/svg"];
++        if (!lines.count) continue;
++        NSXMLElement *parent = (NSXMLElement *)caption.parent;
++        NSUInteger index = caption.index;
++        CGFloat y = [caption attributeForName:@"y"].stringValue.doubleValue;
++        NSString *font = [caption attributeForName:@"font-size"].stringValue;
++        CGFloat pixels = font.doubleValue * (96.0 / 72.0) * w64_ui_scale;
++        for (NSXMLElement *line in lines) {
++            NSXMLElement *text = [NSXMLElement elementWithName:@"text"];
++            for (NSXMLNode *attribute in caption.attributes)
++                [text addAttribute:[[attribute copy] autorelease]];
++            y += [line attributeForName:@"dy"].stringValue.doubleValue;
++            [text attributeForName:@"y"].stringValue = [NSString stringWithFormat:@"%.3f", y];
++            [text attributeForName:@"x"].stringValue = [line attributeForName:@"x"].stringValue;
++            [text attributeForName:@"font-size"].stringValue = [NSString stringWithFormat:@"%.3fpx", pixels];
++            NSXMLNode *bidi = [line attributeForName:@"unicode-bidi"];
++            if (bidi) [text addAttribute:[[bidi copy] autorelease]];
++            text.stringValue = line.stringValue;
++            [parent insertChild:text atIndex:index++];
++        }
++        [caption detach];
++    }
++    return [document XMLData];
++}
++
++U(DaisyPrintCharts, int, const uint16_t *name, const uint16_t *records) {
++    if (!pthread_main_np() || !records) return -1;
++    @autoreleasepool {
++        NSString *text = ns(records);
++        NSScanner *scanner = [NSScanner scannerWithString:text];
++        scanner.charactersToBeSkipped = nil;
++        NSMutableArray<NSImage *> *pages = [NSMutableArray array];
++        while (!scanner.isAtEnd) {
++            NSInteger length;
++            if (![scanner scanInteger:&length] || length <= 0 ||
++                ![scanner scanString:@":" intoString:NULL] ||
++                (NSUInteger)length > text.length - scanner.scanLocation) return -1;
++            NSString *svg = [text substringWithRange:NSMakeRange(scanner.scanLocation, (NSUInteger)length)];
++            scanner.scanLocation += (NSUInteger)length;
++            NSImage *image = [[[NSImage alloc] initWithData:flow_print_svg(svg)] autorelease];
++            if (!image || !image.isValid || image.size.width <= 0 || image.size.height <= 0) return -1;
++            [pages addObject:image];
++        }
++        if (!pages.count) return -1;
++        FlowPrintView *view = [[[FlowPrintView alloc] initWithPages:pages] autorelease];
++        NSPrintInfo *info = [[[NSPrintInfo sharedPrintInfo] copy] autorelease];
++        info.horizontallyCentered = NO;
++        info.verticallyCentered = NO;
++        NSPrintOperation *operation = [NSPrintOperation printOperationWithView:view printInfo:info];
++        operation.jobTitle = name ? ns(name) : @"Flowgorithm";
++        operation.showsPrintPanel = YES;
++        operation.showsProgressPanel = YES;
++        return [operation runOperation] ? 1 : 0;
++    }
++}
++
 +U(DaisyMenuUpdate, int, void *editor, const uint16_t *records, int use_native) {
 +    if (!pthread_main_np() || !W(editor) || !records || flow_menu_tracking) return 0;
 +    @autoreleasepool {
@@ -844,25 +1178,36 @@
 +}
 +#endif
 +
-@@ -205,2 +497,2 @@
+@@ -202 +731,9 @@
+-static uint8_t keyst(int k) { k &= 255; uint8_t v = g_key[k] & 0x80; if (k == 0x14) v |= ([NSEvent modifierFlags] & NSEventModifierFlagCapsLock) ? 1 : 0; else if (k == 0x90) v |= 1; else v |= g_tog[k] & 1; return v; }
++static uint8_t keyst(int k) { k &= 255; uint8_t v = g_key[k] & 0x80;
++#ifdef DAISY_MANAGED
++    if (flow_current_input & FLOW_INPUT_VALID) {
++        int modifier = k >= 0xa0 && k <= 0xa5 ? 0x10 + (k - 0xa0) / 2 : k;
++        if (modifier >= 0x10 && modifier <= 0x12)
++            v = flow_current_input & (FLOW_INPUT_SHIFT << (modifier - 0x10)) ? 0x80 : 0;
++    }
++#endif
++    if (k == 0x14) v |= ([NSEvent modifierFlags] & NSEventModifierFlagCapsLock) ? 1 : 0; else if (k == 0x90) v |= 1; else v |= g_tog[k] & 1; return v; }
+@@ -205,2 +742,2 @@
 -U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = m.x; p[1] = w64_screen().height - m.y; return 1; }
 -U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake(x, y)); return 1; }
 +U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = lround(m.x * w64_ui_scale); p[1] = lround(w64_screen().height - m.y * w64_ui_scale); return 1; }
 +U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake((double)x / w64_ui_scale, (double)y / w64_ui_scale)); return 1; }
-@@ -218,2 +510,2 @@
+@@ -218,2 +755,2 @@
 -    case 2: case 3: case 9: case 10: case 20: case 21: return 17;      /* scroll bar width/height, thumb */
 -    case 11: case 12: case 13: case 14: return 32;                     /* icon, cursor */
 +    case 2: case 3: case 9: case 10: case 20: case 21: return 17 * w64_ui_scale;      /* scroll bar width/height, thumb */
 +    case 11: case 12: case 13: case 14: return 32 * w64_ui_scale;                     /* icon, cursor */
-@@ -226 +518 @@
+@@ -226 +763 @@
 -    case 49: case 50: return 16;                                       /* small icon */
 +    case 49: case 50: return 16 * w64_ui_scale;                                       /* small icon */
-@@ -276,2 +568,2 @@
+@@ -276,2 +813,2 @@
 -static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
 -U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
 +static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12 * w64_ui_scale, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
 +U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25 * w64_ui_scale, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
-@@ -378,2 +670,2 @@
+@@ -378,2 +915,2 @@
 -U(GetDpiForWindow, uint32_t, void *w) { return 96; }
 -U(GetDpiForSystem, uint32_t, void) { return 96; }
 +U(GetDpiForWindow, uint32_t, void *w) { return 96 * w64_ui_scale; }
@@ -905,3 +1250,21 @@
 @@ -236 +240 @@
 -U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint(x, w64_screen().height - y) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }
 +U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint((double)x / w64_ui_scale, (w64_screen().height - y) / w64_ui_scale) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }
+@@ -308 +312,9 @@
+-static int take(msg64 *o, w64win *w, uint32_t lo, uint32_t hi, int rm) { uint32_t me = self(); pthread_mutex_lock(&g_m); for (uint32_t i = g_qr; i != g_qw; i++) { msg64 x = g_q[i % 4096]; if ((g_qt[i % 4096] && g_qt[i % 4096] != me) || (w && x.h != w && w != (w64win *)-1 && !(x.m >= 0x100 && x.m <= 0x20e) && !(x.m == 0x7fe0 || x.m == 0x7fe1)) || ((lo || hi) && (x.m < lo || x.m > hi) && x.m != 0x7fe0 && x.m != 0x7fe1)) continue; *o = x; if (rm || x.m == 0x7fe0 || x.m == 0x7fe1) { for (uint32_t j = i; j != g_qr; j--) { g_q[j % 4096] = g_q[(j - 1) % 4096]; g_qt[j % 4096] = g_qt[(j - 1) % 4096]; } g_qr++; } pthread_mutex_unlock(&g_m); return 1; } int qc = 0, q = quit_take(me, rm, &qc) ? 0 : -1; if (q >= 0) { memset(o, 0, sizeof *o); o->m = 0x12; o->w = (uint64_t)(int64_t)qc; } pthread_mutex_unlock(&g_m); return q >= 0; }
++static int take(msg64 *o, w64win *w, uint32_t lo, uint32_t hi, int rm) {
++#ifdef DAISY_MANAGED
++    flow_current_input = 0;
++#endif
++    uint32_t me = self(); pthread_mutex_lock(&g_m); for (uint32_t i = g_qr; i != g_qw; i++) { msg64 x = g_q[i % 4096]; if ((g_qt[i % 4096] && g_qt[i % 4096] != me) || (w && x.h != w && w != (w64win *)-1 && !(x.m >= 0x100 && x.m <= 0x20e) && !(x.m == 0x7fe0 || x.m == 0x7fe1)) || ((lo || hi) && (x.m < lo || x.m > hi) && x.m != 0x7fe0 && x.m != 0x7fe1)) continue; *o = x;
++#ifdef DAISY_MANAGED
++    flow_current_input = x.pad;
++#endif
++    if (rm || x.m == 0x7fe0 || x.m == 0x7fe1) { for (uint32_t j = i; j != g_qr; j--) { g_q[j % 4096] = g_q[(j - 1) % 4096]; g_qt[j % 4096] = g_qt[(j - 1) % 4096]; } g_qr++; } pthread_mutex_unlock(&g_m); return 1; } int qc = 0, q = quit_take(me, rm, &qc) ? 0 : -1; if (q >= 0) { memset(o, 0, sizeof *o); o->m = 0x12; o->w = (uint64_t)(int64_t)qc; } pthread_mutex_unlock(&g_m); return q >= 0; }
+@@ -315 +327,5 @@
+-static int64_t disp(msg64 *m) { if (m->m == 0x113 && m->l) { GCALL(int, (WINAPI64 void (*)(void *, uint32_t, uint64_t, uint32_t))m->l, 4, m->h, 0x113, m->w, m->t); return 0; } if (!W(m->h)) return 0; return wsend(m->h, m->m, m->w, m->l); }
++static int64_t disp(msg64 *m) {
++#ifdef DAISY_MANAGED
++    if (m->pad & FLOW_INPUT_VALID) flow_current_input = m->pad;
++#endif
++    if (m->m == 0x113 && m->l) { GCALL(int, (WINAPI64 void (*)(void *, uint32_t, uint64_t, uint32_t))m->l, 4, m->h, 0x113, m->w, m->t); return 0; } if (!W(m->h)) return 0; return wsend(m->h, m->m, m->w, m->l); }

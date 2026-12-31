@@ -31,7 +31,7 @@ bash bundle.sh
 
 `build.sh` builds the managed patch helper, runs DAISY's compiler with `--arch arm64` and stores temporary objects and cache data in the checkout. The build downloads missing runtime packages via DAISY's pinned-hash fetcher. A first build can take several minutes.
 
-`bundle.sh` creates `dist/Flowgorithm M1.app`, includes license notices, signs it ad hoc, and checks its architecture and signature. For subsequent packaging runs, move the existing bundle elsewhere or set `FLOW_OUT` to a new directory.
+`bundle.sh` creates `dist/Flowgorithm M1.app`, includes license notices, strips local/debug symbols from the distribution executable, signs it ad hoc, and checks its architecture and signature. The original unstripped `Flow` artifact remains in the checkout for diagnostics. For subsequent packaging runs, move the existing bundle elsewhere or set `FLOW_OUT` to a new directory.
 
 ## Build the DMG installer
 

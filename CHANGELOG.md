@@ -2,6 +2,15 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm-m1/releases).
 
+## Build 7
+
+- Full Speed executes in short time slices and continues through the editor timer, allowing the interface to process pause, resume and stop requests.
+- Throttled the interpreter’s repeated nested message loops and variable-watch redraws during full-speed execution. Added an integer-rectangle fast path for window clip conversion.
+- Fixed queued keyboard modifier and character handling and mapped virtual letter keys to the active macOS keyboard layout.
+- Replaced the Windows printing workflow with macOS print preview and PDF export. Each function is rendered independently, with corrected SVG text positioning and Retina font scaling.
+- Reduced installed size from about 285 MB to 77 MB by trimming unused NativeAOT roots and stripping local/debug symbols from the signed distribution executable. The DMG is about 23 MB.
+- Verified Python generation and export, debugger controls and multi-page PDF output.
+
 ## Build 6
 
 - File, Edit, Program, Appearance, Window, Tools and Help appear in the native macOS menu bar by default.

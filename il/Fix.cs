@@ -32,6 +32,8 @@ static class Fix {
   reads[1].OpCode=OpCodes.Ldloc; reads[1].Operand=buffer;
   FinderOpen.Apply(m, path);
   NativeMenuPatch.Apply(m, path);
+  ExecutionSlices.Apply(m);
+  NativePrintPatch.Apply(m, path);
   m.Write(path+".patched");
   File.Move(path+".patched",path,true);
  }

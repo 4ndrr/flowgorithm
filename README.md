@@ -8,7 +8,7 @@
 
 Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. It is made for Windows. This project packages it as a standalone Mac app, compiled to native ARM64 code with [DAISY](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT.
 
-### [⬇ Download for Mac (DMG, 45 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg)
+### [⬇ Download for Mac (DMG, 23 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.dmg)
 
 > [!NOTE]
 > This is an unofficial, experimental and noncommercial build. It is not affiliated with or endorsed by Devin Cook or the DAISY project. See [Credits and licensing](#credits-and-licensing).
@@ -21,6 +21,9 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 - Native macOS Open and Save dialogs
 - Switchable native macOS menu bar with the original in-window layout available
 - Handles large charts, tested with 3,000 blocks
+- Responsive pause, resume and stop controls during full-speed execution
+- Native macOS print preview and PDF export, including multiple functions
+- Improved Command-key shortcuts and keyboard layout handling
 
 ## Install
 
@@ -33,6 +36,10 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 **Try it out:** download [Somtest.fprg](Somtest.fprg), open it and click the green Run button. The console should show `15`.
 
 **Switch menu layouts:** choose **Flowgorithm M1 → Use macOS Menu Bar** or **Appearance → Use macOS Menu Bar**. The app switches immediately and remembers your preference.
+
+**Print or export a PDF:** choose **File → Print** (Command-P). Each function is fitted to its own page. Use the macOS print dialog to select pages or save them as a PDF.
+
+**Keyboard shortcuts:** Command-N (new), Command-O (open), Command-S (save), Command-P (print), Command-Z (undo), Command-Y (redo). Text fields support Command-A, C, X and V.
 
 <details>
 <summary>ZIP download, checksums and setting the default app</summary>
@@ -54,13 +61,13 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 |---|---|
 | **Mac** | Apple Silicon. Tested on an M1; Intel Macs are not supported |
 | **macOS** | Built for macOS 13 or later. Tested on macOS 27.3 only |
-| **Disk space** | About 285 MB |
+| **Disk space** | About 77 MB |
 
 ## Known limitations
 
-- Printing, debugging, source-code generation and some advanced features have not been fully tested.
+- Physical printer output and some advanced debugging and code-generation options have not been tested.
 - Moving the window between Retina and non-Retina displays is untested. Restart the app to update the scale.
-- Very long programs at Full Speed can make the window respond slowly.
+- A single complex operation or a program producing very large amounts of output may still take time.
 - Some icons look softer than the text, or differ slightly from Windows.
 - Keyboard shortcuts and accessibility can differ from regular Mac apps.
 

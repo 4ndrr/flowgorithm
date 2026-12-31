@@ -38,12 +38,30 @@ GDI operations on transparent GDI+ image-backed device contexts now preserve pre
 
 Build 5 passes premultiplied pixels directly to the GDI compositor for 1:1 drawing, retaining the device clip and source-over alpha blending. Higher-level GDI+ image snapshots own a single copied pixel buffer, with cropped drawing copying only the source rectangle. Bitmap painters operate on the intersected row band while preserving the original stride and coordinate system. The native graphics tests cover the row offset, clipping, independent snapshot ownership and alpha blending.
 
-The `System.Drawing.Image` managed wrapper accounts for native image storage of at least 256 KiB via `GC.AddMemoryPressure` and balances it with `GC.RemoveMemoryPressure` during disposal or finalization. Native text layout also releases temporary Cocoa objects promptly. The editor reuses the result of its chart-image lookup within a redraw, eliminating a duplicate layout call.
+The `System.Drawing.Image` managed wrapper accounts for native image storage of at least 256 KiB via `GC.AddMemoryPressure` and balances it with `GC.RemoveMemoryPressure` during disposal or finalization. Native text layout also releases temporary Cocoa objects promptly. Build 7 converts pixel-aligned rectangular clip regions directly to GDI region bands and fills only the affected rows when a coverage mask is needed. Curved, fractional and nonrectangular combinations retain the general coverage renderer. The editor reuses the result of its chart-image lookup within a redraw, eliminating a duplicate layout call.
 
 ## 7. Native macOS menu bar
 
 The managed `native-menu/NativeMenus.cs` bridge reads the original editor's `MenuStrip` and publishes its hierarchy, labels, enabled and checked state, and shortcuts to Cocoa `NSMenu` objects. Length-prefixed UTF-16 labels preserve Unicode. Native clicks are queued for the editor's existing UI timer, which rechecks the item and its parent menus before invoking its usual `PerformClick` handler. Modal windows block editor commands. The native and classic menu layouts share the same managed items, including the layout toggle. The selection is persisted using the app's macOS preferences, and the editor relayouts immediately after a switch.
 
-## 8. Build cache
+## 8. Responsive execution
+
+`il/ExecutionSlices.cs` bounds the Full Speed loop using a 50 ms monotonic-clock deadline. The deadline starts after the execution prelude has refreshed controls and colors. When the program is still running and is not waiting for input, the editor schedules the next batch through its existing execution timer, from both Run and Continue (after console input). Pause, stop, breakpoint, input and error handling use the original state transitions. Variable Watch refreshes at the batch boundary; single-step and slower execution modes retain per-statement updates.
+
+The original interpreter also calls `Application.DoEvents` after each internal operation. These nested message-loop calls are limited to one every 50 ms, so a long individual statement can still process UI events without nested Cocoa polling on each arithmetic or control-flow operation.
+
+## 9. Keyboard input
+
+Managed input messages carry a snapshot of Shift, Control/Command, Option and the native character captured at key-down. DAISY uses those values when WinForms retrieves or dispatches the message, even if Cocoa has already received the modifier release. Virtual letter keys follow the active keyboard layout. Native menu key equivalents use Cocoa; modal text fields and the classic menu use the existing WinForms commands. Non-managed DAISY programs retain their original key processing.
+
+## 10. Printing and PDF
+
+The managed patch clones each function through Flowgorithm’s own XML model before applying the existing chart styles and rendering SVG. Each function is fitted to the printable bounds of one page by an AppKit print view. SVG text lines have explicit baselines and font sizes matching the graphics DPI. The macOS print panel provides page ranges, printer selection, preview and PDF saving.
+
+## 11. Distribution size
+
+The AOT compiler roots the managed bridge and resolves the core runtime through normal dependencies. Removing its explicit whole-assembly root reduces the compiled program. Packaging strips local and debug symbols from the executable before ad-hoc signing. The unstripped `Flow` build artifact is retained for symbol lookup and has the same Mach-O UUID as the distribution binary.
+
+## 12. Build cache
 
 The Windows-layer cache includes source and header content, compiler version, SDK root, and deployment target. The patched managed assemblies participate in the NativeAOT cache key. Changed C/header input keys were verified, as were NativeAOT cache misses for changed assemblies and reuse after unchanged managed inputs. `ONLY_CACHE=1` is helpful for native-only relinking when the matching managed object already exists.

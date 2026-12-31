@@ -32,6 +32,22 @@ public static class NativeMenus
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern void DaisyMenuSetPreference(int useNative);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int DaisyPrintCharts([MarshalAs(UnmanagedType.LPWStr)] string name,
+        [MarshalAs(UnmanagedType.LPWStr)] string pages);
+
+    public static bool PrintCharts(string name, string[] pages)
+    {
+        var documents = new StringBuilder();
+        foreach (var page in pages)
+        {
+            documents.Append(page.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(page);
+        }
+        int result = DaisyPrintCharts(string.IsNullOrEmpty(name) ? "Flowgorithm" : name, documents.ToString());
+        if (result < 0) throw new InvalidOperationException("The macOS print preview could not render the flowchart.");
+        return result != 0;
+    }
+
     public static void Install(Form form, MenuStrip strip, Action arrangeControls)
     {
         editor = form;

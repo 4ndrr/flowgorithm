@@ -98,6 +98,39 @@ int main(void) {
         w_gdi32_DeleteDC(dc);
         w_gdi32_DeleteObject(target);
 
+        // A full Retina-window clip should become one exact band, without
+        // allocating or scanning millions of coverage pixels.
+        greg *region = reg_rect(0, 0, 2520, 1920);
+        reg_combine(region, reg_rect(32, 64, 2000, 1700), 1);
+        CGRect exact;
+        assert(reg_integer_rect(region, &exact));
+        assert(CGRectEqualToRect(exact, CGRectMake(32, 64, 2000, 1700)));
+        int count;
+        int32_t *bands = reg_scans(region, &count);
+        assert(count == 1 && bands && bands[0] == 32 && bands[1] == 64 &&
+               bands[2] == 2032 && bands[3] == 1764);
+        free(bands);
+        uint8_t *coverage = reg_cov(region, 30, 62, 4, 4);
+        assert(coverage && coverage[0] == 0 && coverage[9] == 0 && coverage[10] == 255);
+        free(coverage);
+        reg_free(region);
+
+        // A region with a hole or fractional edges still uses general
+        // geometry, preserving pixels and the set of rectangular bands.
+        region = reg_rect(0, 0, 6, 6);
+        reg_combine(region, reg_rect(2, 2, 2, 2), 4);
+        assert(!reg_integer_rect(region, &exact));
+        bands = reg_scans(region, &count);
+        assert(count == 4);
+        free(bands);
+        coverage = reg_cov(region, 0, 0, 6, 6);
+        assert(coverage[0] == 255 && coverage[2 * 6 + 2] == 0 && coverage[35] == 255);
+        free(coverage);
+        reg_free(region);
+        region = reg_rect(.25f, .25f, 4, 4);
+        assert(!reg_integer_rect(region, &exact));
+        reg_free(region);
+
         w64_ui_scale = 2;
         dc = w_gdi32_CreateCompatibleDC(NULL);
         assert(w_gdiplus_GdipCreateFromHDC(dc, &graphics) == Ok);
@@ -111,5 +144,5 @@ int main(void) {
         assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
         w_gdi32_DeleteDC(dc);
     }
-    puts("PASS: GDI transparency, antialiased text, overlapping blit, HDC acquisition, clipped row-band rendering, independent image snapshots, direct alpha blending and 192 DPI.");
+    puts("PASS: GDI transparency, antialiased text, overlapping blit, HDC acquisition, clipped row-band rendering, independent image snapshots, direct alpha blending, rectangular region bounds and 192 DPI.");
 }

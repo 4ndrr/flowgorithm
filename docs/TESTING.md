@@ -34,8 +34,16 @@ The following operations were tested against the built app on an Apple M1, using
 | Use native File and Program menus, zoom and Command-O | Passed; saved and reopened the chart and obtained console output **15** |
 | Command-O in the classic layout | Passed; the macOS Open panel appeared |
 | Save an extensionless filename inside a dotted directory | Passed; `.fprg` appended to the selected filename; roundtrip statements matched |
+| Pause, resume and stop a full-speed loop configured for one billion iterations | Passed; the editor responded to all three controls |
+| Execute a 500,000-iteration loop with Variable Watch open | Passed; variables updated during execution and the console displayed **500000** |
+| Continue after console input between two long loops | Passed; the first loop completed 50,000 iterations, input 7 was accepted, the second completed 100,000 iterations, Variable Watch showed sum 150,000 and the execution reached its ended state |
+| Breakpoint, Step and Run | Passed; console reported the breakpoint, the editor highlighted successive statements, and the resumed chart displayed **15** |
+| Select all, copy, cut, paste and enter numbers using the Belgian AZERTY keyboard | Passed in a console field |
+| Command-N, O, S, P, Z and Y | Passed in the editor and native file/print dialogs |
+| Generate pseudocode and Python source | Passed; exported Python executed independently with output **15** |
+| Native print preview and Save as PDF for a chart with two functions | Passed; two A4 pages with readable labels and selectable PDF text. The physical printer was offline. |
 
-Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, and 192 DPI graphics and compatible bitmap DPI. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
+Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, 192 DPI graphics and compatible bitmap DPI, exact rectangular region clipping, and nonrectangular/fractional region fallbacks. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 
 ## Measured performance on the M1
 
@@ -49,6 +57,15 @@ Three alternating runs of each version used the instrumented engine with identic
 The 3,000-assignment workload used approximately **26% less peak memory** with an identical PNG SHA-256. End-to-end times were close. A separate local synthetic 2520 × 1590 pixel compositing benchmark (20 frames per pass, three passes) measured 44.55 ms per frame for the previous copy, unpremultiply and scale path and 3.34 ms for the direct premultiplied path. This measures the drawing primitive, and real editor speed also depends on layout and diagram complexity.
 
 Reproduce the engine comparison with `python3 -B performance_test.py /path/to/build4/engine/Test engine/Test` after building both versions' instrumented engines with `engine.sh`.
+
+## Build 7 package size
+
+| | Build 6 | Build 7 |
+|---|---:|---:|
+| Installed app | 285 MB | 77 MB |
+| DMG | 45 MB | 23 MB |
+
+The smaller bundle retains its native ARM64 architecture, signed resources and normal functionality.
 
 ## Automated tests
 
