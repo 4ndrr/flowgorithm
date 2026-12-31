@@ -15,8 +15,8 @@ For developers who want to reproduce the conversion:
 ## Build commands
 
 ```bash
-git clone https://github.com/4ndrr/flowgorithm-m1.git
-cd flowgorithm-m1
+git clone https://github.com/4ndrr/flowgorithm.git
+cd flowgorithm
 
 # Only needed if your DAISY data and Flowgorithm executable are elsewhere:
 # export DAISY_SOURCE="$HOME/Library/Application Support/DAISY"

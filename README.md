@@ -2,13 +2,13 @@
 
 **Run [Flowgorithm](http://www.flowgorithm.org/) 4.5 on an Apple Silicon Mac. No Windows, Wine or Rosetta needed.**
 
-[![Latest release](https://img.shields.io/github/v/release/4ndrr/flowgorithm-m1?label=release)](https://github.com/4ndrr/flowgorithm-m1/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/4ndrr/flowgorithm?label=release)](https://github.com/4ndrr/flowgorithm/releases/latest)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-blue)
 
 Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. It is made for Windows. This project packages it as a standalone Mac app, compiled to native ARM64 code with [DAISY](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT.
 
-### [⬇ Download for Mac (DMG, 23 MB)](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm.dmg)
+### [⬇ Download for Mac (DMG, 23 MB)](https://github.com/4ndrr/flowgorithm/releases/latest/download/Flowgorithm.dmg)
 
 > [!NOTE]
 > This is an unofficial, experimental and noncommercial build. It is not affiliated with or endorsed by Devin Cook or the DAISY project. See [Credits and licensing](#credits-and-licensing).
@@ -27,7 +27,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## Install
 
-1. Download and open [Flowgorithm.dmg](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm.dmg).
+1. Download and open [Flowgorithm.dmg](https://github.com/4ndrr/flowgorithm/releases/latest/download/Flowgorithm.dmg).
 2. Drag **Flowgorithm** onto the **Applications** folder.
 3. Eject the disk image and open the app from Applications.
 
@@ -46,8 +46,8 @@ If upgrading from a build named Flowgorithm M1, close it and move the older app 
 <details>
 <summary>ZIP download, checksums and setting the default app</summary>
 
-- **ZIP:** the same app is available as a [ZIP file](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm.zip).
-- **Checksum:** run the command below and compare the result with the `.sha256` file on the [release page](https://github.com/4ndrr/flowgorithm-m1/releases/latest).
+- **ZIP:** the same app is available as a [ZIP file](https://github.com/4ndrr/flowgorithm/releases/latest/download/Flowgorithm.zip).
+- **Checksum:** run the command below and compare the result with the `.sha256` file on the [release page](https://github.com/4ndrr/flowgorithm/releases/latest).
 
   ```bash
   shasum -a 256 Flowgorithm.dmg
@@ -95,7 +95,7 @@ If the display looks wrong, set `FLOW_UI_SCALE=1` in the same way to force non-R
 
 </details>
 
-Still stuck? [Open an issue](https://github.com/4ndrr/flowgorithm-m1/issues) with your Mac model, macOS version, the steps to reproduce the problem and a small example `.fprg`. Remove personal information from logs and files first.
+Still stuck? [Open an issue](https://github.com/4ndrr/flowgorithm/issues) with your Mac model, macOS version, the steps to reproduce the problem and a small example `.fprg`. Remove personal information from logs and files first.
 
 ## More information
 

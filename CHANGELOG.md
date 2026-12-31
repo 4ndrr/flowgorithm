@@ -1,6 +1,6 @@
 # Changelog
 
-All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm-m1/releases).
+All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
 ## Build 8
 
