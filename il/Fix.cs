@@ -31,6 +31,7 @@ static class Fix {
   reads[1].Previous.OpCode=OpCodes.Nop; reads[1].Previous.Operand=null;
   reads[1].OpCode=OpCodes.Ldloc; reads[1].Operand=buffer;
   FinderOpen.Apply(m, path);
+  NativeMenuPatch.Apply(m, path);
   m.Write(path+".patched");
   File.Move(path+".patched",path,true);
  }
@@ -44,15 +45,15 @@ static class Fix {
   if(fq.Previous.Operand is not MethodReference {Name:"get_Module"}) throw new InvalidDataException();
   fq.Previous.Operand=loc.Previous.Operand;
   fq.OpCode=loc.OpCode; fq.Operand=loc.Operand;
-  // netfix replaced the Span overload by the string overload. Keep the
-  // original stack contract on both sides of this call.
+  // netfix replaced the Span overload by the Windows-path string overload.
+  // Obtain the extension with PathCompat first, then convert it to a span.
+  // The host Path.GetExtension(span) treats a Windows backslash as part of a
+  // filename, so a period in a directory could truncate a selected save path.
   var process=m.GetType("System.Windows.Forms.FileDialog").Methods.Single(x=>x.Name=="ProcessFileNames");
   var ext=process.Body.Instructions.Single(i=>i.Operand is MethodReference { Name:"GetExtension", DeclaringType.Name:"PathCompat" });
   if(ext.Previous.Operand is not MethodReference {Name:"AsSpan"} span) throw new InvalidDataException();
-  var pathType=new TypeReference("System.IO","Path",m,m.TypeSystem.CoreLibrary);
-  var getExt=new MethodReference("GetExtension",span.ReturnType,pathType);
-  getExt.Parameters.Add(new ParameterDefinition(span.ReturnType));
-  ext.Operand=getExt;
+  ext.Previous.Operand=ext.Operand;
+  ext.Operand=span;
   // Log the original exception before WinForms creates any diagnostic UI.
   var ctx=app.NestedTypes.Single(t=>t.Name=="ThreadContext");
   var method=ctx.Methods.Single(x=>x.Name=="OnThreadException");

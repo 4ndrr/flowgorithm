@@ -19,6 +19,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 - Open `.fprg` files by double-clicking them in Finder
 - Sharp text and charts on Retina displays
 - Native macOS Open and Save dialogs
+- Switchable native macOS menu bar with the original in-window layout available
 - Handles large charts, tested with 3,000 blocks
 
 ## Install
@@ -30,6 +31,8 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 **Does macOS block the app?** It is not notarized by Apple, so Gatekeeper may stop it the first time. If you trust this release, follow Apple's guide to [open that one app](https://support.apple.com/en-us/102445). Leave the other macOS protections on.
 
 **Try it out:** download [Somtest.fprg](Somtest.fprg), open it and click the green Run button. The console should show `15`.
+
+**Switch menu layouts:** choose **Flowgorithm M1 → Use macOS Menu Bar** or **Appearance → Use macOS Menu Bar**. The app switches immediately and remembers your preference.
 
 <details>
 <summary>ZIP download, checksums and setting the default app</summary>

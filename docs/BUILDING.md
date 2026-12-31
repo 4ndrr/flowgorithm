@@ -54,6 +54,7 @@ To verify a build, see [Automated tests](TESTING.md#automated-tests).
 - `daisy.patch` — DAISY Win32, graphics, file dialog, managed launcher and cache changes.
 - `dmg.sh` / `installer/` — reproducible macOS drag-and-drop DMG packaging and layout.
 - `il/` — managed compatibility patch and separate test harness.
+- `native-menu/` — managed bridge compiled against the pinned .NET runtime and Windows Forms assemblies.
 - `graphics_test.sh` / `graphics_test.m` — isolated native tests for transparent drawing, bitmap copies and display DPI.
 - `prepare.sh`, `build.sh`, `bundle.sh` — local, isolated build workflow.
 - `icon_test.sh`, `cache_test.py`, `engine.sh`, `validate.py` — regression tests.

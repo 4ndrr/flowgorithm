@@ -30,6 +30,10 @@ The following operations were tested against the built app on an Apple M1, using
 | External open requested while an assignment properties dialog is displayed | Passed; the requested file opened after dismissing the dialog |
 | Open, scroll, zoom and execute a chart with 3,000 assignment blocks in the editor | Passed; console displayed **3000** |
 | Open, save, reopen, execute and export 3,000 assignment blocks at 2× DPI | Passed; same PNG SHA-256 as build 4, with reduced peak memory |
+| Switch between native and classic menu layouts and relaunch | Passed; layout changes immediately and the preference persists |
+| Use native File and Program menus, zoom and Command-O | Passed; saved and reopened the chart and obtained console output **15** |
+| Command-O in the classic layout | Passed; the macOS Open panel appeared |
+| Save an extensionless filename inside a dotted directory | Passed; `.fprg` appended to the selected filename; roundtrip statements matched |
 
 Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, and 192 DPI graphics and compatible bitmap DPI. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 

@@ -2,6 +2,14 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm-m1/releases).
 
+## Build 6
+
+- File, Edit, Program, Appearance, Window, Tools and Help appear in the native macOS menu bar by default.
+- Switch between the macOS and classic in-window menu with **Use macOS Menu Bar** in the application or Appearance menu. The change is immediate and the preference persists between launches.
+- Native menu items reuse the original Flowgorithm commands and synchronize availability, checked states, submenus, translations and shortcut keys.
+- Fixed automatic `.fprg` extension handling when a selected directory contains periods.
+- Tested switching layouts, relaunching with the chosen layout, native menu commands, Command-O in both layouts, and saving, reopening and executing a chart.
+
 ## Build 5
 
 - Reduced memory consumption during editing and large diagram exports. Direct premultiplied-alpha compositing avoids intermediate viewport copies, and drawing into a bitmap uses only the intersected rows.

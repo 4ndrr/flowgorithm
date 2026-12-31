@@ -16,7 +16,7 @@ WinForms logs the exception **before constructing its error dialog**.
 
 ## 2. Open and save dialogs
 
-The macOS picker returned a selection, but some WinForms paths did not acknowledge the selected filename. The compatibility layer sends the classic `CDN_FILEOK` notification and supports the relevant file-dialog event callback. The managed patch restores the Span overload of `Path.GetExtension`, avoiding an invalid IL stack during filename validation.
+The macOS picker returned a selection, but some WinForms paths did not acknowledge the selected filename. The compatibility layer sends the classic `CDN_FILEOK` notification and supports the relevant file-dialog event callback. The managed patch calls DAISY's Windows-path-compatible `GetExtension(string)` before converting the result to a span, restoring the IL stack contract and preserving dotted Windows directory names during automatic extension handling.
 
 ## 3. Finder document opening
 
@@ -40,6 +40,10 @@ Build 5 passes premultiplied pixels directly to the GDI compositor for 1:1 drawi
 
 The `System.Drawing.Image` managed wrapper accounts for native image storage of at least 256 KiB via `GC.AddMemoryPressure` and balances it with `GC.RemoveMemoryPressure` during disposal or finalization. Native text layout also releases temporary Cocoa objects promptly. The editor reuses the result of its chart-image lookup within a redraw, eliminating a duplicate layout call.
 
-## 7. Build cache
+## 7. Native macOS menu bar
+
+The managed `native-menu/NativeMenus.cs` bridge reads the original editor's `MenuStrip` and publishes its hierarchy, labels, enabled and checked state, and shortcuts to Cocoa `NSMenu` objects. Length-prefixed UTF-16 labels preserve Unicode. Native clicks are queued for the editor's existing UI timer, which rechecks the item and its parent menus before invoking its usual `PerformClick` handler. Modal windows block editor commands. The native and classic menu layouts share the same managed items, including the layout toggle. The selection is persisted using the app's macOS preferences, and the editor relayouts immediately after a switch.
+
+## 8. Build cache
 
 The Windows-layer cache includes source and header content, compiler version, SDK root, and deployment target. The patched managed assemblies participate in the NativeAOT cache key. Changed C/header input keys were verified, as were NativeAOT cache misses for changed assemblies and reuse after unchanged managed inputs. `ONLY_CACHE=1` is helpful for native-only relinking when the matching managed object already exists.

@@ -18,6 +18,7 @@ for expected in (
     "Open Roundtrip.fprg\nTrue",
     "Ended\nTrue\nOutput\n15",
     "ProcessFileNames\nTrue\nC:\\daisy\\Somtest.fprg",
+    "ProcessDottedSaveName\nTrue\nC:\\daisy\\Folder.with.dot\\New file.fprg",
     "OpenFileDialog\nTrue\nC:\\daisy\\Somtest.fprg",
     "SaveFileDialog\nTrue\nC:\\daisy\\Nieuw.fprg",
 ):

@@ -52,6 +52,16 @@ static class EngineTest {
     il.Emit(OpCodes.Dup);il.Emit(OpCodes.Ldstr,"Flowgorithm (*.fprg)|*.fprg");il.Emit(OpCodes.Callvirt,formMethod("FileDialog","set_Filter"));
     il.Emit(OpCodes.Ldloc,files);il.Emit(OpCodes.Call,formMethod("FileDialog","ProcessFileNames"));print(m.TypeSystem.Boolean);
     il.Emit(OpCodes.Ldloc,files);il.Emit(OpCodes.Ldc_I4_0);il.Emit(OpCodes.Ldelem_Ref);print(m.TypeSystem.String);
+    // A filename without an extension under a dotted Windows directory must
+    // retain the directory and filename when WinForms appends .fprg.
+    say("ProcessDottedSaveName");
+    il.Emit(OpCodes.Ldloc,files);il.Emit(OpCodes.Ldc_I4_0);il.Emit(OpCodes.Ldstr,@"C:\daisy\Folder.with.dot\New file");il.Emit(OpCodes.Stelem_Ref);
+    il.Emit(OpCodes.Newobj,formMethod("SaveFileDialog",".ctor"));
+    il.Emit(OpCodes.Dup);il.Emit(OpCodes.Ldstr,"fprg");il.Emit(OpCodes.Callvirt,formMethod("FileDialog","set_DefaultExt"));
+    il.Emit(OpCodes.Dup);il.Emit(OpCodes.Ldstr,"Flowgorithm (*.fprg)|*.fprg");il.Emit(OpCodes.Callvirt,formMethod("FileDialog","set_Filter"));
+    il.Emit(OpCodes.Dup);il.Emit(OpCodes.Ldc_I4_0);il.Emit(OpCodes.Callvirt,formMethod("FileDialog","set_CheckPathExists"));
+    il.Emit(OpCodes.Ldloc,files);il.Emit(OpCodes.Call,formMethod("FileDialog","ProcessFileNames"));print(m.TypeSystem.Boolean);
+    il.Emit(OpCodes.Ldloc,files);il.Emit(OpCodes.Ldc_I4_0);il.Emit(OpCodes.Ldelem_Ref);print(m.TypeSystem.String);
     // No Cocoa panel in the test. The test-specific user32 object supplies
     // file selections to the Win32 path that the unmodified editor uses.
     foreach(var cls in new[]{"OpenFileDialog","SaveFileDialog"}){

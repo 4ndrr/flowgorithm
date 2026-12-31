@@ -5,6 +5,11 @@ cd "$(dirname "$0")"
 [[ -f DAISY/kit/w64/stockicon.h ]] || { echo "Run bash prepare.sh first."; exit 1; }
 bash dot.sh build il --source "$PWD/il" -p:UseSharedCompilation=false
 export FLOW_FIX="$PWD/il/bin/Debug/net7.0/il.dll"
+export FLOW_MENU_SOURCE="$PWD/native-menu/NativeMenus.cs"
+sdk_version=$(dotnet --version)
+sdk_folder=$(dotnet --list-sdks | awk -v version="$sdk_version" '$1 == version {sub(/^.*\[/, ""); sub(/\]$/, ""); print; exit}')
+export FLOW_MENU_CSC="$sdk_folder/$sdk_version/Roslyn/bincore/csc.dll"
+test -f "$FLOW_MENU_CSC"
 export DAISY_BUILD_CACHE="$PWD/cache"
 export CLANG_MODULE_CACHE_PATH="$PWD/modules"
 export DOTNET_CLI_HOME="$PWD/localdot" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
