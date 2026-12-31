@@ -442,7 +442,44 @@
 -- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = c.origin.x, y = w64_screen().height - c.origin.y - c.size.height; post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)c.size.width << 32 | (uint32_t)(int)c.size.height)); }
 +- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = lround(c.origin.x * w64_ui_scale), y = lround(w64_screen().height - (c.origin.y + c.size.height) * w64_ui_scale); post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)lround(c.size.width * w64_ui_scale) << 32 | (uint32_t)(int)lround(c.size.height * w64_ui_scale))); }
  - (void)windowDidResize:(id)n { [self moved]; }
-@@ -128,2 +128,12 @@
+@@ -102,2 +102,36 @@
+ static int g_app; static unichar g_chars; static uint16_t g_typed[128];
++#ifdef DAISY_MANAGED
++/* Finder delivers documents as Cocoa application events, including at a cold
++   launch. Keep them pending until the WinForms editor can consume them. */
++static NSMutableArray<NSString *> *flow_open_documents;
++@interface FlowDocumentDelegate : NSObject <NSApplicationDelegate>
++@end
++
++static BOOL flow_enqueue_document(NSString *path) {
++    if (![path isAbsolutePath] || [path.pathExtension caseInsensitiveCompare:@"fprg"] != NSOrderedSame)
++        return NO;
++    if (!flow_open_documents) flow_open_documents = [NSMutableArray new];
++    [flow_open_documents addObject:path];
++    return YES;
++}
++
++@implementation FlowDocumentDelegate
++- (BOOL)application:(NSApplication *)sender openFile:(NSString *)filename {
++    (void)sender;
++    return flow_enqueue_document(filename);
++}
++- (void)application:(NSApplication *)sender openFiles:(NSArray<NSString *> *)filenames {
++    BOOL accepted = NO;
++    for (NSString *filename in filenames)
++        if (flow_enqueue_document(filename)) accepted = YES;
++    [sender replyToOpenOrPrint:accepted ? NSApplicationDelegateReplySuccess : NSApplicationDelegateReplyFailure];
++}
++@end
++
++static void flow_install_document_delegate(void) {
++    static FlowDocumentDelegate *delegate;
++    if (!delegate) delegate = [FlowDocumentDelegate new];
++    NSApp.delegate = delegate;
++}
++#endif
+ /* W64_CLICK="secs:x,y secs:x,y": clicks in the window's client area, for test runs */
+@@ -128,2 +162,12 @@
  static void klay_refresh(void);   /* the keyboard layout, read here on the main thread (end of this file) */
 +#ifdef DAISY_MANAGED
 +void w64_init_ui_scale(void) {
@@ -455,38 +492,72 @@
 +}
 +#endif
  static void events_until(double secs) {   /* Cocoa's events until one comes or secs pass; 0: only those waiting */
-@@ -132,3 +142,3 @@
+@@ -132,3 +176,3 @@
      while ((e = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES])) { until = nil; w64win *w = of(e.window); if (!w && !(e.window && (NSEventMaskFromType(e.type) & W64_MOUSE_EVENTS))) w = g_focus; int fwd = 1;
 -        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height;
 +        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height * w64_ui_scale; p.x *= w64_ui_scale; p.y *= w64_ui_scale;
              switch (e.type) {
-@@ -204,4 +214,4 @@
+@@ -191,2 +235,33 @@
+ #include "win.h"
++#ifdef DAISY_MANAGED
++/* Returned UTF-16 storage is valid until the next successful dequeue.
++   This entry point is called only by the editor's WinForms UI timer. */
++U(DaisyTakeOpenFile, const uint16_t *, void *editor) {
++    if (!pthread_main_np() || !flow_open_documents.count) return NULL;
++    w64win *window = W(editor);
++    if (!window || !window->shown || !usable(window)) return NULL;
++    @autoreleasepool {
++        NSString *path = flow_open_documents.firstObject;
++        const char *utf8 = path.UTF8String;
++        if (!utf8) { [flow_open_documents removeObjectAtIndex:0]; return NULL; }
++        size_t capacity = strlen(utf8) + 32;
++        char *translated = malloc(capacity);
++        if (!translated) return NULL;
++        const char *w64_winpath(const char *, char *, size_t);
++        const char *windows_path = w64_winpath(utf8, translated, capacity);
++        NSString *windows = [NSString stringWithUTF8String:windows_path];
++        free(translated);
++        if (!windows) return NULL;
++        size_t length = windows.length;
++        uint16_t *result = calloc(length + 1, sizeof(uint16_t));
++        if (!result) return NULL;
++        [windows getCharacters:result range:NSMakeRange(0, length)];
++        [flow_open_documents removeObjectAtIndex:0];
++        static uint16_t *previous;
++        free(previous);
++        previous = result;
++        return previous;
++    }
++}
++#endif
+ void w64_bar(w64win *w) { showbar(w); }
+@@ -204,4 +279,4 @@
  U(GetKeyboardState, int, uint8_t *o) { for (int i = 0; i < 256; i++) o[i] = keyst(i); return 1; }
 -U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = m.x; p[1] = w64_screen().height - m.y; return 1; }
 -U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake(x, y)); return 1; }
 +U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = lround(m.x * w64_ui_scale); p[1] = lround(w64_screen().height - m.y * w64_ui_scale); return 1; }
 +U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake((double)x / w64_ui_scale, (double)y / w64_ui_scale)); return 1; }
  U(ShowCursor, int, int s) { static int c; c += s ? 1 : -1; int h = c < 0; if (h != g_hide) { g_hide = h; on_main(^{ mouse_apply(); }); } return c; }
-@@ -217,4 +227,4 @@
+@@ -217,4 +292,4 @@
      case 1: case 17: case 79: return s.height;
 -    case 2: case 3: case 9: case 10: case 20: case 21: return 17;      /* scroll bar width/height, thumb */
 -    case 11: case 12: case 13: case 14: return 32;                     /* icon, cursor */
 +    case 2: case 3: case 9: case 10: case 20: case 21: return 17 * w64_ui_scale;      /* scroll bar width/height, thumb */
 +    case 11: case 12: case 13: case 14: return 32 * w64_ui_scale;                     /* icon, cursor */
      case 15: return 20;                                                /* menu bar */
-@@ -225,3 +235,3 @@
+@@ -225,3 +300,3 @@
      case 43: return 3;                                                 /* mouse buttons */
 -    case 49: case 50: return 16;                                       /* small icon */
 +    case 49: case 50: return 16 * w64_ui_scale;                                       /* small icon */
      case 54: case 55: return 19; case 71: case 72: return 13;          /* menu bar button, menu check mark */
-@@ -275,4 +285,4 @@
+@@ -275,4 +350,4 @@
  U(ToUnicode, int, uint32_t k, uint32_t s, void *st, uint16_t *o, int n, uint32_t f) { return vk_chars(k, s, st, o, n, f); }
 -static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
 -U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
 +static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12 * w64_ui_scale, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
 +U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25 * w64_ui_scale, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
      /* HIGHCONTRAST {cbSize, dwFlags, scheme}: off; ANIMATIONINFO {cbSize, iMinAnimate}: on */
-@@ -377,4 +387,4 @@
+@@ -377,4 +452,4 @@
  U(SetProcessDPIAware, int, void) { return 1; }
 -U(GetDpiForWindow, uint32_t, void *w) { return 96; }
 -U(GetDpiForSystem, uint32_t, void) { return 96; }
@@ -516,12 +587,18 @@
 @@ -96 +96 @@
 -    else { if (!nw || !nh) { nw = imax(nw, 1); nh = imax(nh, 1); } w->rx = nx; w->ry = ny; w->rw = nw; w->rh = nh; if (w->win && (mv || sz)) { double H = w64_screen().height; NSRect c = NSMakeRect(nx, H - ny - nh, nw, nh); on_main(^{ [w->win setFrame:[w->win frameRectForContentRect:c] display:YES]; }); } if (!(f & 4) && w->win && w->shown && !(f & 0x10)) on_main(^{ [w->win orderFront:nil]; }); }
 +    else { if (!nw || !nh) { nw = imax(nw, 1); nh = imax(nh, 1); } w->rx = nx; w->ry = ny; w->rw = nw; w->rh = nh; if (w->win && (mv || sz)) { double H = w64_screen().height; NSRect c = NSMakeRect((double)nx / w64_ui_scale, (H - ny - nh) / w64_ui_scale, (double)nw / w64_ui_scale, (double)nh / w64_ui_scale); on_main(^{ [w->win setFrame:[w->win frameRectForContentRect:c] display:YES]; }); } if (!(f & 4) && w->win && w->shown && !(f & 0x10)) on_main(^{ [w->win orderFront:nil]; }); }
-@@ -142 +142 @@
+@@ -141,2 +141,6 @@
+-static void mkns(w64win *o, uint32_t style, uint32_t ex, int x, int y, int w, int h) { on_main(^{ @autoreleasepool { [NSApplication sharedApplication]; static int once; if (!once++) { [NSApp setActivationPolicy:w64_plugin_mode ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; } int cap = (style & 0xc00000) == 0xc00000; NSRect sf = [NSScreen mainScreen].frame; NSUInteger mask = cap ? NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | (style & 0x20000 || !o->owner ? NSWindowStyleMaskMiniaturizable : 0) | (style & 0x40000 ? NSWindowStyleMaskResizable : 0) : NSWindowStyleMaskBorderless;
 -        o->win = [[W64Win alloc] initWithContentRect:NSMakeRect(x, sf.size.height - y - h, w, h) styleMask:mask backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSMakeRect(0, 0, w, h)]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; v.layer.geometryFlipped = NO; o->win.contentView = v; o->win.releasedWhenClosed = NO; o->win.acceptsMouseMovedEvents = YES; o->win.title = o->t16 ? ns(o->t16) : @""; if (o->owner || (style & 0x80000000 && !cap)) o->win.level = ex & 8 ? NSFloatingWindowLevel : o->owner ? NSModalPanelWindowLevel - 5 : NSNormalWindowLevel; if (!cap) o->win.hasShadow = YES; W64Del *d = [W64Del new]; d->w = o; o->win.delegate = d; g_app = 1; } }); }
++static void mkns(w64win *o, uint32_t style, uint32_t ex, int x, int y, int w, int h) { on_main(^{ @autoreleasepool { [NSApplication sharedApplication]; static int once; if (!once++) { [NSApp setActivationPolicy:w64_plugin_mode ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular];
++#ifdef DAISY_MANAGED
++        flow_install_document_delegate();
++#endif
++        [NSApp finishLaunching]; } int cap = (style & 0xc00000) == 0xc00000; NSRect sf = [NSScreen mainScreen].frame; NSUInteger mask = cap ? NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | (style & 0x20000 || !o->owner ? NSWindowStyleMaskMiniaturizable : 0) | (style & 0x40000 ? NSWindowStyleMaskResizable : 0) : NSWindowStyleMaskBorderless;
 +        o->win = [[W64Win alloc] initWithContentRect:NSMakeRect((double)x / w64_ui_scale, sf.size.height - (double)(y + h) / w64_ui_scale, (double)w / w64_ui_scale, (double)h / w64_ui_scale) styleMask:mask backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSMakeRect(0, 0, (double)w / w64_ui_scale, (double)h / w64_ui_scale)]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; v.layer.contentsScale = w64_ui_scale; v.layer.geometryFlipped = NO; o->win.contentView = v; o->win.releasedWhenClosed = NO; o->win.acceptsMouseMovedEvents = YES; o->win.title = o->t16 ? ns(o->t16) : @""; if (o->owner || (style & 0x80000000 && !cap)) o->win.level = ex & 8 ? NSFloatingWindowLevel : o->owner ? NSModalPanelWindowLevel - 5 : NSNormalWindowLevel; if (!cap) o->win.hasShadow = YES; W64Del *d = [W64Del new]; d->w = o; o->win.delegate = d; g_app = 1; } }); }
-@@ -209 +209 @@
+@@ -209 +213 @@
 -U(SetParent, void *, void *h, void *p) { w64win *w = W(h), *n = W(p); if (!w) return 0; w64win *o = w->parent; if (o == n) return o; if (o) { if (shown(w)) under(w); w64win **q = &o->kid; while (*q && *q != w) q = &(*q)->next; if (*q) *q = w->next; } else if (w->win) { on_main(^{ [w->win orderOut:nil]; }); w64_surface_gone(w); } w->parent = n; w->next = 0; if (n) { w->next = n->kid; n->kid = w; if (w->shown) w->style |= 0x10000000; invalall(w); } else { on_main(^{ if (!w->win) { w->win = [[W64Win alloc] initWithContentRect:NSMakeRect(100, 100, w->rw ? w->rw : 1, w->rh ? w->rh : 1) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSZeroRect]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; w->win.contentView = v; w->win.releasedWhenClosed = NO; w->win.acceptsMouseMovedEvents = YES; W64Del *d = [W64Del new]; d->w = w; w->win.delegate = d; } }); w->shown = 0; } return o; }
 +U(SetParent, void *, void *h, void *p) { w64win *w = W(h), *n = W(p); if (!w) return 0; w64win *o = w->parent; if (o == n) return o; if (o) { if (shown(w)) under(w); w64win **q = &o->kid; while (*q && *q != w) q = &(*q)->next; if (*q) *q = w->next; } else if (w->win) { on_main(^{ [w->win orderOut:nil]; }); w64_surface_gone(w); } w->parent = n; w->next = 0; if (n) { w->next = n->kid; n->kid = w; if (w->shown) w->style |= 0x10000000; invalall(w); } else { on_main(^{ if (!w->win) { w->win = [[W64Win alloc] initWithContentRect:NSMakeRect(100, 100, w->rw ? w->rw : 1, w->rh ? w->rh : 1) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO]; W64View *v = [[W64View alloc] initWithFrame:NSZeroRect]; v.wantsLayer = YES; v.layer.contentsGravity = kCAGravityTopLeft; v.layer.contentsScale = w64_ui_scale; w->win.contentView = v; w->win.releasedWhenClosed = NO; w->win.acceptsMouseMovedEvents = YES; W64Del *d = [W64Del new]; d->w = w; w->win.delegate = d; } }); w->shown = 0; } return o; }
-@@ -236 +236 @@
+@@ -236 +240 @@
 -U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint(x, w64_screen().height - y) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }
 +U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint((double)x / w64_ui_scale, (w64_screen().height - y) / w64_ui_scale) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }

@@ -14,6 +14,7 @@ static class Fix {
   if(startsWith.Previous.OpCode!=OpCodes.Ldc_I4_3)
       throw new InvalidDataException("Unexpected XML token matching implementation.");
   startsWith.Previous.OpCode=OpCodes.Ldc_I4_5; // StringComparison.OrdinalIgnoreCase
+  FinderOpen.Apply(m, path);
   m.Write(path+".patched");
   File.Move(path+".patched",path,true);
  }

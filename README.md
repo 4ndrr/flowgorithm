@@ -6,6 +6,12 @@ A community compatibility build of Devin Cook's [Flowgorithm](https://www.flowgo
 
 [Download the latest release](https://github.com/4ndrr/flowgorithm-m1/releases/latest)
 
+### What's new in ARM64 build 4
+
+- Open `.fprg` documents directly by double-clicking them in Finder, even when Flowgorithm M1 is already running.
+- Finder identifies the files as Flowgorithm Documents. Paths containing spaces and non-ASCII characters are supported.
+- Document requests wait until active dialogs close, and unsaved changes prompt for confirmation before replacing the current chart.
+
 ### What's new in ARM64 build 3
 
 - Fixed a reproducible freeze when a valid `.fprg` file ends immediately after its final XML tag. Some editors save files without a final newline.
@@ -27,7 +33,9 @@ This is unofficial and provided free of charge. See [Third-party notices](THIRD_
 2. Double-click the DMG in Finder.
 3. Drag **Flowgorithm M1** onto the **Applications** folder shown in the installer, then eject the disk image.
 4. Open Flowgorithm M1 from Applications.
-5. To try the editor, download [Somtest.fprg](Somtest.fprg) and open it using the folder button. Click the green Run button. The console should show `15`.
+5. To try the editor, download [Somtest.fprg](Somtest.fprg) and double-click it in Finder. Click the green Run button. The console should show `15`.
+
+If another app is already the default for `.fprg` files, select an FPRG file in Finder, press Command-I, and choose **Flowgorithm M1** under **Open with**. Choose **Change All…** if you want to use Flowgorithm M1 for every FPRG file.
 
 A [ZIP download](https://github.com/4ndrr/flowgorithm-m1/releases/latest/download/Flowgorithm-M1-arm64.zip) is also available for manual extraction. Both downloads contain the same standalone app bundle and component licenses. No DAISY installation, Windows virtual machine, Wine, Rosetta, or separately installed .NET runtime is required to run the prebuilt app.
 
@@ -74,12 +82,16 @@ The following operations were tested against the built app on an Apple M1, using
 | Open a file without a final newline | Passed after the build 3 parser fix |
 | Large chart with 500 assignment blocks | Passed; output **500**, reopened and exported in automated tests |
 | Branching, function calls and console input | Passed in a local interactive encoding exercise |
+| Open an FPRG by double-clicking in Finder, with the app initially closed | Passed |
+| Open another FPRG while the app is running, with a filename containing spaces and accents | Passed; console displayed **25** |
+| Cancel an external document open with unsaved edits | Passed; changes were preserved |
+| External open requested while an assignment properties dialog is displayed | Passed; the requested file opened after dismissing the dialog |
 
 Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, and 192 DPI graphics and compatible bitmap DPI. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 
 ### Known limitations
 
-This is an experimental compatibility build. The display scale is selected at launch from the primary display. Moving between Retina and non-Retina displays during a session has not been tested; relaunch to select the scale again. Some original bitmap artwork is naturally lower resolution than the Retina-rendered text and chart. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, Finder file associations, all commands and shortcuts, and other integrations have not been comprehensively tested. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
+This is an experimental compatibility build. The display scale is selected at launch from the primary display. Moving between Retina and non-Retina displays during a session has not been tested; relaunch to select the scale again. Some original bitmap artwork is naturally lower resolution than the Retina-rendered text and chart. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, all commands and shortcuts, and other integrations have not been comprehensively tested. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
 
 ## Technical overview
 
@@ -101,11 +113,15 @@ WinForms logs the exception **before constructing its error dialog**.
 
 The macOS picker returned a selection, but some WinForms paths did not acknowledge the selected filename. The compatibility layer sends the classic `CDN_FILEOK` notification and supports the relevant file-dialog event callback. The managed patch restores the Span overload of `Path.GetExtension`, avoiding an invalid IL stack during filename validation.
 
-### 3. XML file loading
+### 3. Finder document opening
+
+The app declares an imported FPRG document type and an Editor role in its Info.plist. Cocoa's application delegate receives Finder file-open events and queues them until the WinForms editor is ready. The editor processes the paths on its UI thread, reusing the normal open workflow, its unsaved-changes check and chart refresh. The existing editor displays a single document at a time.
+
+### 4. XML file loading
 
 The original XML tokenizer converts the end-of-file result from `TextReader.Peek()` to NUL. The invariant-culture string comparison used for XML punctuation can ignore NUL, causing the token scan to read indefinitely when the last character is `>`. Build 3 uses ordinal case-insensitive prefix comparison for these literal XML tokens. Valid files with or without a final newline now terminate the scan correctly without changing their contents.
 
-### 4. Graphics
+### 5. Graphics
 
 The graphics layer retains its clip-mask storage through drawing. The rendered chart is copied to the destination device context, correcting a white canvas in the editor.
 
@@ -113,7 +129,7 @@ Build 2 enables a high-resolution Cocoa backing surface and selects a 1× or 2×
 
 GDI operations on transparent GDI+ image-backed device contexts now preserve premultiplied alpha, including untouched pixels and text antialiasing. Releasing a device context no longer makes the transparent background opaque. Self-overlapping bitmap copies also release their temporary object through the GDI handle registry, and unsuccessful drawing allocations are checked.
 
-### 5. Build cache
+### 6. Build cache
 
 The Windows-layer cache includes source and header content, compiler version, SDK root, and deployment target. The patched managed assemblies participate in the NativeAOT cache key. Changed C/header input keys were verified, as were NativeAOT cache misses for changed assemblies and reuse after unchanged managed inputs. `ONLY_CACHE=1` is helpful for native-only relinking when the matching managed object already exists.
 
