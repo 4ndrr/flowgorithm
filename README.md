@@ -31,21 +31,14 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 2. Drag **Flowgorithm** onto the **Applications** folder.
 3. Eject the disk image and open the app from Applications.
 
-If upgrading from a build named Flowgorithm M1, close it and move the older app to a backup location. If another Flowgorithm.app is already installed, put this app in a separate folder inside Applications to preserve the existing installation.
-
 **Does macOS block the app?** It is not notarized by Apple, so Gatekeeper may stop it the first time. If you trust this release, follow Apple's guide to [open that one app](https://support.apple.com/en-us/102445). Leave the other macOS protections on.
 
 **Try it out:** download [Somtest.fprg](Somtest.fprg), open it and click the green Run button. The console should show `15`.
 
-**Switch menu layouts:** choose **Flowgorithm → Use macOS Menu Bar** or **Appearance → Use macOS Menu Bar**. The app switches immediately and remembers your preference.
-
-**Print or export a PDF:** choose **File → Print** (Command-P). Each function is fitted to its own page. Use the macOS print dialog to select pages or save them as a PDF.
-
-**Keyboard shortcuts:** Command-N (new), Command-O (open), Command-S (save), Command-P (print), Command-Z (undo), Command-Y (redo). Text fields support Command-A, C, X and V.
-
 <details>
-<summary>ZIP download, checksums and setting the default app</summary>
+<summary>Upgrading, ZIP download, checksums and setting the default app</summary>
 
+- **Upgrading:** if you have an older build named Flowgorithm M1, close it and move the older app to a backup location. If another Flowgorithm.app is already installed, put this app in a separate folder inside Applications to preserve the existing installation.
 - **ZIP:** the same app is available as a [ZIP file](https://github.com/4ndrr/flowgorithm/releases/latest/download/Flowgorithm.zip).
 - **Checksum:** run the command below and compare the result with the `.sha256` file on the [release page](https://github.com/4ndrr/flowgorithm/releases/latest).
 
@@ -56,6 +49,25 @@ If upgrading from a build named Flowgorithm M1, close it and move the older app 
 - **Default app:** select an `.fprg` file in Finder, press Command-I and choose **Flowgorithm** under **Open with**. Click **Change All…** to use it for every `.fprg` file.
 
 </details>
+
+## Using the app
+
+**Print or export a PDF:** choose **File → Print** (Command-P). Each function is fitted to its own page. Use the macOS print dialog to select pages or save them as a PDF.
+
+**Switch menu layouts:** choose **Flowgorithm → Use macOS Menu Bar** or **Appearance → Use macOS Menu Bar**. The app switches immediately and remembers your preference.
+
+**Keyboard shortcuts:**
+
+| Shortcut | Action |
+|---|---|
+| Command-N | New |
+| Command-O | Open |
+| Command-S | Save |
+| Command-P | Print |
+| Command-Z | Undo |
+| Command-Y | Redo |
+
+Text fields support Command-A, C, X and V.
 
 ## Requirements
 
@@ -76,8 +88,6 @@ If upgrading from a build named Flowgorithm M1, close it and move the older app 
 See the [full test results](docs/TESTING.md) for what has been checked.
 
 ## Troubleshooting
-
-**The app freezes when opening a file:** update to the latest release. Build 3 fixed a freeze with files that have no newline at the end.
 
 **The app shows an error or closes:** check the log at `~/Library/Application Support/Flowgorithm-ARM64/Flowgorithm.log`.
 
