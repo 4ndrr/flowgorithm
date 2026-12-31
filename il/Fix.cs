@@ -14,6 +14,22 @@ static class Fix {
   if(startsWith.Previous.OpCode!=OpCodes.Ldc_I4_3)
       throw new InvalidDataException("Unexpected XML token matching implementation.");
   startsWith.Previous.OpCode=OpCodes.Ldc_I4_5; // StringComparison.OrdinalIgnoreCase
+  // The original redraw calls Page.Image twice; each call updates the chart.
+  // Reuse the image obtained by the null check for the PictureBox refresh.
+  var redraw=m.GetType("Flowgorithm.EditorForm").Methods.Single(x=>x.Name=="redraw");
+  var reads=redraw.Body.Instructions.Where(i=>i.Operand is MethodReference {
+      Name:"get_Image", DeclaringType.FullName:"Flowchart/Page"
+  }).ToArray();
+  if(reads.Length!=2 || reads[1].Previous.Operand is not MethodReference {Name:"get_Program"})
+      throw new InvalidDataException("Unexpected chart redraw implementation.");
+  var buffer=new VariableDefinition(((MethodReference)reads[0].Operand).ReturnType);
+  redraw.Body.Variables.Add(buffer);
+  redraw.Body.InitLocals=true;
+  var redrawIL=redraw.Body.GetILProcessor();
+  redrawIL.InsertAfter(reads[0],redrawIL.Create(OpCodes.Stloc,buffer));
+  redrawIL.InsertAfter(reads[0].Next,redrawIL.Create(OpCodes.Ldloc,buffer));
+  reads[1].Previous.OpCode=OpCodes.Nop; reads[1].Previous.Operand=null;
+  reads[1].OpCode=OpCodes.Ldloc; reads[1].Operand=buffer;
   FinderOpen.Apply(m, path);
   m.Write(path+".patched");
   File.Move(path+".patched",path,true);

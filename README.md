@@ -6,6 +6,26 @@ A community compatibility build of Devin Cook's [Flowgorithm](https://www.flowgo
 
 [Download the latest release](https://github.com/4ndrr/flowgorithm-m1/releases/latest)
 
+### What's new in ARM64 build 5
+
+- Reduced memory consumption during editing and large diagram exports. Direct premultiplied-alpha compositing avoids intermediate viewport copies, and drawing into a bitmap uses only the intersected rows.
+- Large native image allocations now participate in .NET garbage-collection memory-pressure accounting. Temporary font-layout objects are released within their drawing operations.
+- Avoided redundant layout passes during editor refresh. The existing high-resolution display quality is retained automatically.
+- Opened a 3,000-assignment flowchart in the editor, scrolled the full diagram, zoomed in and out, and executed it to produce **3000**. Automated large-diagram exports were byte-identical to build 4.
+
+### Measured performance on the M1
+
+Three alternating runs of each version used the instrumented engine with identical 2× Retina XML diagrams, including opening, saving, reopening, executing and full PNG export. These are medians, measured using macOS `/usr/bin/time -l` (peak memory footprint, decimal MB).
+
+| Assignment blocks | Build 4 peak memory | Build 5 peak memory | Build 4 time | Build 5 time |
+|---|---:|---:|---:|---:|
+| 500 | 110.2 MB | 86.8 MB | 0.69 s | 0.70 s |
+| 3,000 | 530.0 MB | 394.2 MB | 4.17 s | 4.13 s |
+
+The 3,000-assignment workload used approximately **26% less peak memory** with an identical PNG SHA-256. End-to-end times were close. A separate local synthetic 2520 × 1590 pixel compositing benchmark (20 frames per pass, three passes) measured 44.55 ms per frame for the previous copy, unpremultiply and scale path and 3.34 ms for the direct premultiplied path. This measures the drawing primitive, and real editor speed also depends on layout and diagram complexity.
+
+Reproduce the engine comparison with `python3 -B performance_test.py /path/to/build4/engine/Test engine/Test` after building both versions' instrumented engines with `engine.sh`.
+
 ### What's new in ARM64 build 4
 
 - Open `.fprg` documents directly by double-clicking them in Finder, even when Flowgorithm M1 is already running.
@@ -86,18 +106,20 @@ The following operations were tested against the built app on an Apple M1, using
 | Open another FPRG while the app is running, with a filename containing spaces and accents | Passed; console displayed **25** |
 | Cancel an external document open with unsaved edits | Passed; changes were preserved |
 | External open requested while an assignment properties dialog is displayed | Passed; the requested file opened after dismissing the dialog |
+| Open, scroll, zoom and execute a chart with 3,000 assignment blocks in the editor | Passed; console displayed **3000** |
+| Open, save, reopen, execute and export 3,000 assignment blocks at 2× DPI | Passed; same PNG SHA-256 as build 4, with reduced peak memory |
 
 Automated native tests separately checked stock icons and bitmap masks, independent copies, error cases, handle destruction, GDI text transparency and antialiasing, overlapping bitmap copies, and 192 DPI graphics and compatible bitmap DPI. An instrumented test build also loaded, saved, reopened and executed the example, checked classic file-dialog completion with simulated selections, and exported a PNG. In build 2, the engine test passed in both forced 1× and 2× modes, including PNG exports (121 × 329 and 226 × 616 pixels for the sample).
 
 ### Known limitations
 
-This is an experimental compatibility build. The display scale is selected at launch from the primary display. Moving between Retina and non-Retina displays during a session has not been tested; relaunch to select the scale again. Some original bitmap artwork is naturally lower resolution than the Retina-rendered text and chart. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, all commands and shortcuts, and other integrations have not been comprehensively tested. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
+This is an experimental compatibility build. The display scale is selected at launch from the primary display. Moving between Retina and non-Retina displays during a session has not been tested; relaunch to select the scale again. Some original bitmap artwork is naturally lower resolution than the Retina-rendered text and chart. The complete Windows stock icon catalog is approximated with locally drawn equivalents. Advanced flowchart features, input, debugging, printing, source-code generation, all commands and shortcuts, and other integrations have not been comprehensively tested. Very long-running programs in Full Speed execute synchronously in the original GUI and can delay UI interaction. The editor uses Flowgorithm's existing WinForms interface through DAISY's compatibility layer, so macOS accessibility and keyboard behavior can differ. The app is currently ad-hoc signed.
 
 ## Technical overview
 
 Flowgorithm is a .NET Windows application. DAISY's netfix stage makes the managed assemblies usable by NativeAOT, which compiles them to native ARM64 code. DAISY's host implementation provides the Win32 calls and maps graphics and file dialogs to macOS.
 
-The changes in `daisy.patch` and `il/Fix.cs` address the following compatibility defects.
+The changes in `daisy.patch` and the managed patch utility in `il/` address the following compatibility defects.
 
 ### 1. Stock system icons and the masked startup exception
 
@@ -129,7 +151,13 @@ Build 2 enables a high-resolution Cocoa backing surface and selects a 1× or 2×
 
 GDI operations on transparent GDI+ image-backed device contexts now preserve premultiplied alpha, including untouched pixels and text antialiasing. Releasing a device context no longer makes the transparent background opaque. Self-overlapping bitmap copies also release their temporary object through the GDI handle registry, and unsuccessful drawing allocations are checked.
 
-### 6. Build cache
+### 6. Rendering performance and memory management
+
+Build 5 passes premultiplied pixels directly to the GDI compositor for 1:1 drawing, retaining the device clip and source-over alpha blending. Higher-level GDI+ image snapshots own a single copied pixel buffer, with cropped drawing copying only the source rectangle. Bitmap painters operate on the intersected row band while preserving the original stride and coordinate system. The native graphics tests cover the row offset, clipping, independent snapshot ownership and alpha blending.
+
+The `System.Drawing.Image` managed wrapper accounts for native image storage of at least 256 KiB via `GC.AddMemoryPressure` and balances it with `GC.RemoveMemoryPressure` during disposal or finalization. Native text layout also releases temporary Cocoa objects promptly. The editor reuses the result of its chart-image lookup within a redraw, eliminating a duplicate layout call.
+
+### 7. Build cache
 
 The Windows-layer cache includes source and header content, compiler version, SDK root, and deployment target. The patched managed assemblies participate in the NativeAOT cache key. Changed C/header input keys were verified, as were NativeAOT cache misses for changed assemblies and reuse after unchanged managed inputs. `ONLY_CACHE=1` is helpful for native-only relinking when the matching managed object already exists.
 

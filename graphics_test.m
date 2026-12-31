@@ -58,6 +58,46 @@ int main(void) {
         assert(w_gdiplus_GdipDeleteGraphics(graphics) == Ok);
         assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
 
+        // A draw within a distant row band must retain the original coordinate
+        // system and clip, while leaving all other pixels unmodified.
+        assert(w_gdiplus_GdipCreateBitmapFromScan0(64, 4096, 0, FA, NULL, &bitmap) == Ok);
+        assert(w_gdiplus_GdipGetImageGraphicsContext(bitmap, &graphics) == Ok);
+        gbr *brush = NULL;
+        assert(w_gdiplus_GdipCreateSolidFill(0xff336699, &brush) == Ok);
+        assert(w_gdiplus_GdipSetClipRectI(graphics, 7, 3002, 10, 5, 0) == Ok);
+        assert(w_gdiplus_GdipFillRectangleI(graphics, brush, 4, 3000, 20, 10) == Ok);
+        assert(w_gdiplus_GdipBitmapGetPixel(bitmap, 10, 3004, &red) == Ok && red == 0xff336699);
+        assert(w_gdiplus_GdipBitmapGetPixel(bitmap, 10, 2999, &untouched) == Ok && untouched == 0);
+        assert(w_gdiplus_GdipBitmapGetPixel(bitmap, 20, 3004, &untouched) == Ok && untouched == 0);
+        // A CGImage snapshot must live independently of the original bitmap.
+        CGImageRef snapshot = cgimg_region(bitmap, 7, 3002, 10, 5, 0);
+        assert(snapshot && CGImageGetWidth(snapshot) == 10 && CGImageGetHeight(snapshot) == 5);
+        assert(w_gdiplus_GdipDeleteBrush(brush) == Ok);
+        assert(w_gdiplus_GdipDeleteGraphics(graphics) == Ok);
+        assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
+        CFDataRef snapshot_bytes = CGDataProviderCopyData(CGImageGetDataProvider(snapshot));
+        assert(snapshot_bytes && CFDataGetLength(snapshot_bytes) == 10 * 5 * 4);
+        const uint32_t *snapshot_pixels = (const uint32_t *)CFDataGetBytePtr(snapshot_bytes);
+        assert(snapshot_pixels[2 * 10 + 3] == 0xff336699);
+        CFRelease(snapshot_bytes);
+        CGImageRelease(snapshot);
+
+        // Direct premultiplied blending respects both clipping and alpha.
+        dc = w_gdi32_CreateCompatibleDC(NULL);
+        gobj *target = w64_new_bitmap(4, 1);
+        assert(target && target->bits);
+        w_gdi32_SelectObject(dc, target);
+        target->alpha_dc = 1;
+        uint32_t *dest = (uint32_t *)target->bits;
+        for (int i = 0; i < 4; i++) dest[i] = 0xff0000ff;
+        uint32_t colors[] = {0xffff0000, 0x80800000, 0, 0xffffffff};
+        uint8_t mask[] = {255, 255, 255, 0};
+        w64_argb_premultiplied(dc, 0, 0, 4, 1, colors, mask);
+        assert(dest[0] == 0xffff0000 && dest[1] == 0xff80007f);
+        assert(dest[2] == 0xff0000ff && dest[3] == 0xff0000ff);
+        w_gdi32_DeleteDC(dc);
+        w_gdi32_DeleteObject(target);
+
         w64_ui_scale = 2;
         dc = w_gdi32_CreateCompatibleDC(NULL);
         assert(w_gdiplus_GdipCreateFromHDC(dc, &graphics) == Ok);
@@ -71,5 +111,5 @@ int main(void) {
         assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
         w_gdi32_DeleteDC(dc);
     }
-    puts("PASS: GDI transparency, antialiased text, overlapping blit, HDC acquisition, 192 DPI and compatible bitmap DPI.");
+    puts("PASS: GDI transparency, antialiased text, overlapping blit, HDC acquisition, clipped row-band rendering, independent image snapshots, direct alpha blending and 192 DPI.");
 }
