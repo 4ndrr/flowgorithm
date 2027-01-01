@@ -28,8 +28,8 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
-- **Build 12 (latest): smoother scrolling for very large flowcharts.** The median render for a 50,000-block chart dropped from 56 ms to 3 ms, and Retina window presentation is faster. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
-- **Build 11: much faster scrolling.** In tests, redrawing a 50,000-block chart after a scroll step went from about 3 seconds to 0.06 seconds. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
+- **Build 12 (latest): smoother scrolling in very large charts.** The app now only processes the part of the chart you can see, and updates the window faster on Retina displays. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
+- **Build 11: much faster scrolling.** The app no longer recalculates the whole chart at every scroll step. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
 - **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
 - **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
 
@@ -93,16 +93,21 @@ Recent builds are much faster with large charts. These are the main results on a
 
 | Test | Before | After |
 |---|---:|---:|
-| Redraw after a scroll step, 50,000 blocks | 3,082 ms (build 10) | **3 ms** (build 12) |
+| Median render time per scroll step, 50,000 blocks | 3,082 ms (build 10) | **3 ms** (build 12) |
 | Test run with full PNG export, 1,000 blocks | 43.01 s (build 9) | **3.14 s** (build 10) |
 | Test run with a large chart, 25,000 blocks | 73.83 s (build 8) | **14.11 s** (build 9) |
 
-These results come from automated tests that use a separate test version of the same engine, not the editor window. In the app itself, the editor opened a chart with 50,000 blocks in about 22 seconds (build 9).
+These results come from automated tests that use a separate test version of the same engine, not the editor window. The render time does not include showing the image on screen.
+
+Tests in the real editor, also with 50,000 blocks:
+
+- **Opening the chart** took about 22 seconds (build 9).
+- **Scrolling** sent about 42 updated images per second to the window, using simulated wheel input on a Retina display (build 12). A steady 60 per second has not been reached in tests.
 
 <details>
 <summary>All benchmark results</summary>
 
-**Scrolling (builds 11 and 12):** median time to redraw the visible part of the chart, over 25 scroll steps. Opening, running and exporting are not included.
+**Scrolling (builds 11 and 12):** median time to render the visible part of the chart, over 25 scroll steps. Opening, running, exporting and showing the image on screen are not included. Single steps can take longer, especially the first one after opening a chart.
 
 | Blocks | Build 10 | Build 11 | Build 12 |
 |---|---:|---:|---:|
@@ -111,8 +116,6 @@ These results come from automated tests that use a separate test version of the 
 | 50,000 | 3,082 ms | 56 ms | 3 ms |
 | 100,000 | not tested | 171 ms | 5–6 ms |
 | 10,000 with branches | 774 ms | 12 ms | 1 ms |
-
-A separate Build 12 real-editor test with simulated 60 Hz wheel input and 50,000 blocks averaged about 42 changed window-surface presentations per second. A steady 60 FPS has not been established.
 
 **PNG export (build 10):** total time to open, save, reopen, run and export the full chart.
 
@@ -134,7 +137,7 @@ A separate Build 12 real-editor test with simulated 60 Hz wheel input and 50,000
 | 50,000 | not tested | 35.64 s | 990.5 MiB |
 | 100,000 | not tested | 96.15 s | 2.19 GiB |
 
-All listed build 9 and build 10 tests gave the correct program output. The Build 11 and 12 scrolling tests verified rendered views and hit testing. All 35 corresponding Build 12 viewport PNGs matched Build 11.
+All listed build 9 and build 10 tests gave the correct program output. In builds 9 to 12, images that could be compared with the previous build were identical, including all 35 scrolling images in build 12. Clicking on blocks after scrolling also gave the correct results in tests.
 
 </details>
 
@@ -142,7 +145,7 @@ See [Testing and performance](docs/TESTING.md) for the full results and method.
 
 ## Known limitations
 
-- Scrolling was tested with simulated wheel input. The feel of a physical trackpad has not been tested by hand.
+- Scrolling was tested with simulated wheel input. The feel of a physical trackpad has not been tested by hand, and very large charts can still stutter now and then.
 - Scrolling, opening and exporting still take more time and memory as charts get very large.
 - Physical printer output and some advanced debugging and code-generation options have not been tested.
 - Moving the window between Retina and non-Retina displays is untested. Restart the app to update the scale.
