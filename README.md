@@ -20,11 +20,17 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 - Sharp text and charts on Retina displays
 - Native macOS Open and Save dialogs
 - Switchable native macOS menu bar with the original in-window layout available
-- Large charts: regression-tested with up to 100,000 increment assignments, including save, execution and viewport rendering
-- Accelerated lossless PNG export; tested with 10,000 assignments at 2× DPI and 30,000 at 1×
+- Handles very large charts and exports them as lossless PNG images (see [Performance](#performance))
 - Responsive pause, resume and stop controls during full-speed execution
 - Native macOS print preview and PDF export, including multiple functions
 - Improved Command-key shortcuts and keyboard layout handling
+
+## What's new
+
+- **Build 10 (latest): much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
+- **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
+
+Build 10 includes everything from build 9. See the [changelog](CHANGELOG.md) for older builds.
 
 ## Install
 
@@ -74,15 +80,46 @@ Text fields support Command-A, C, X and V.
 
 | | |
 |---|---|
-| **Mac** | Apple Silicon. Tested on an M1; Intel Macs are not supported |
+| **Mac** | Apple Silicon. Tested on an M1 with 8 GB RAM only; Intel Macs are not supported |
 | **macOS** | Built for macOS 13 or later. Tested on macOS 27.3 only |
 | **Disk space** | About 77 MB |
+
+## Performance
+
+Measured on a Mac M1 with 8 GB RAM. A block is one simple assignment in the flowchart.
+
+**In the app:** the editor opened a chart with 50,000 blocks in about 22 seconds (build 9).
+
+**In automated tests:** the tables below use a separate test version of the same engine, not the editor window. Each time covers a whole series of steps, so a single action in the app is only part of it.
+
+**Large charts:** open, save, reopen, run and draw four views of the chart.
+
+| Blocks | Build 8 | Build 9 | Peak memory (build 9) |
+|---|---:|---:|---:|
+| 10,000 | 25.77 s | 4.99 s | 263.8 MiB |
+| 25,000 | 73.83 s | 14.11 s | 584.9 MiB |
+| 50,000 | not tested | 35.64 s | 990.5 MiB |
+| 100,000 | not tested | 96.15 s | 2.19 GiB |
+
+**PNG export:** open, save, reopen, run and export the full chart.
+
+| Blocks | Scale | Build 9 | Build 10 |
+|---|---|---:|---:|
+| 500 | 2× | 10.88 s | 1.95 s |
+| 1,000 | 2× | 43.01 s | 3.14 s (0.83 s when repeated) |
+| 5,000 | 2× | stopped after 59 s | 2.81 s |
+| 10,000 | 2× | not tested | 6.86 s |
+| 20,000 | 1× | not tested | 8.25 s |
+| 30,000 | 1× | not tested | 15.28 s |
+
+All listed build 9 chart tests and build 10 exports gave the correct program output. Images that could be compared with the previous build were identical. See [Testing and performance](docs/TESTING.md) for the full results and method.
 
 ## Known limitations
 
 - Physical printer output and some advanced debugging and code-generation options have not been tested.
 - Moving the window between Retina and non-Retina displays is untested. Restart the app to update the scale.
-- A single complex operation or a program producing very large amounts of output may still take time. Very large full-diagram PNGs still depend on the total pixel count; some image viewers also impose their own size limits.
+- A single complex operation or a program producing very large amounts of output may still take time.
+- PNG exports are limited to 268,435,456 pixels in total. Exporting a full chart of 100,000 blocks has not been confirmed, and some image viewers cannot open very tall images. A smaller export scale can help.
 - Some icons look softer than the text, or differ slightly from Windows.
 - Keyboard shortcuts and accessibility can differ from regular Mac apps.
 
