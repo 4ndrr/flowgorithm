@@ -42,6 +42,10 @@ The `System.Drawing.Image` managed wrapper accounts for native image storage of 
 
 Build 9 caches the GDI+ layer's fixed native function resolutions per thread. Chart layout repeatedly acquires and releases device contexts for text measurement, so this avoids scanning the full export table for each operation. `il/XmlSave.cs` also replaces repeated concatenation of the accumulated XML body with `StringBuilder` appends. The existing child serialization, indentation, escaping and closing tags are retained.
 
+Build 10 borrows internally owned ARGB/PArgb pixel storage for the lifetime of an image-backed GDI device context. The non-owning GDI bitmap handle shares the same top-down premultiplied BGRA layout, eliminating full-bitmap copies for text measurement and drawing. The image guards disposal, rotation and locking while the DC is active. Caller-owned and other pixel formats retain the existing conversion path.
+
+For PNG output at or above 64 Mi pixels or one million pixels on either axis, the encoder converts premultiplied BGRA to straight RGBA and compresses scanlines in bounded 64 KiB buffers with the system zlib. It writes lossless PNG chunks with CRCs, sRGB and DPI metadata, and passes the compressed result to the existing atomic file writer. This avoids ImageIO's full-bitmap snapshot and its limits with very tall images. Ordinary images retain their existing ImageIO encoding.
+
 ## 7. Native macOS menu bar
 
 The managed `native-menu/NativeMenus.cs` bridge reads the original editor's `MenuStrip` and publishes its hierarchy, labels, enabled and checked state, and shortcuts to Cocoa `NSMenu` objects. Length-prefixed UTF-16 labels preserve Unicode. Native clicks are queued for the editor's existing UI timer, which rechecks the item and its parent menus before invoking its usual `PerformClick` handler. Modal windows block editor commands. The native and classic menu layouts share the same managed items, including the layout toggle. The selection is persisted using the app's macOS preferences, and the editor relayouts immediately after a switch.

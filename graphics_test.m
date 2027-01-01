@@ -34,6 +34,17 @@ int main(void) {
         assert(w_gdiplus_GdipGetImageGraphicsContext(bitmap, &graphics) == Ok);
         assert(w_gdiplus_GdipGetDC(graphics, &dc) == Ok);
         assert(w_gdiplus_GdipGetDC(graphics, &second) == ObjectBusy);
+        assert(dc->bmp && dc->bmp->bits == (uint8_t *)bitmap->px && !dc->bmp->own);
+        assert(w_gdiplus_GdipDisposeImage(bitmap) == ObjectBusy);
+        assert(w_gdiplus_GdipImageRotateFlip(bitmap, 1) == ObjectBusy);
+        assert(w_gdiplus_GdipDeleteGraphics(graphics) == ObjectBusy);
+        RI locked_rect = {0, 0, 1, 1};
+        bdata locked_data = {0};
+        assert(w_gdiplus_GdipBitmapLockBits(bitmap, &locked_rect, 1, FA, &locked_data) == ObjectBusy);
+        gg *other_graphics = NULL;
+        assert(w_gdiplus_GdipGetImageGraphicsContext(bitmap, &other_graphics) == Ok);
+        assert(w_gdiplus_GdipGetDC(other_graphics, &second) == ObjectBusy);
+        assert(w_gdiplus_GdipDeleteGraphics(other_graphics) == Ok);
         w_gdi32_SetBkMode(dc, 1);
         w_gdi32_SetTextColor(dc, 0xffffff);
         const uint16_t label[] = {'T', 'e', 's', 't'};
@@ -55,7 +66,50 @@ int main(void) {
             antialiased += (color >> 24) > 0 && (color >> 24) < 255;
         }
         assert(covered > 0 && antialiased > 0);
+        assert(w_gdiplus_GdipGetDC(graphics, &dc) == Ok);
+        assert(dc->bmp->bits == (uint8_t *)bitmap->px);
+        assert(w_gdiplus_GdipReleaseDC(graphics, dc) == Ok);
+        assert(w_gdiplus_GdipBitmapGetPixel(bitmap, 0, 0, &semi) == Ok && semi == original);
         assert(w_gdiplus_GdipDeleteGraphics(graphics) == Ok);
+        assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
+
+        // Caller-owned and non-alpha bitmaps retain the conversion path.
+        uint32_t caller_pixels[] = {0x80ff0000, 0, 0, 0};
+        assert(w_gdiplus_GdipCreateBitmapFromScan0(2, 2, 8, FA, (uint8_t *)caller_pixels, &bitmap) == Ok);
+        assert(w_gdiplus_GdipGetImageGraphicsContext(bitmap, &graphics) == Ok);
+        assert(w_gdiplus_GdipGetDC(graphics, &dc) == Ok);
+        assert(dc->bmp->own && dc->bmp->bits != (uint8_t *)bitmap->px);
+        w_gdi32_SetPixel(dc, 1, 1, 0x0000ff);
+        assert(w_gdiplus_GdipReleaseDC(graphics, dc) == Ok && caller_pixels[3] == 0xffff0000);
+        assert(caller_pixels[0] == 0x80ff0000);
+        assert(w_gdiplus_GdipDeleteGraphics(graphics) == Ok);
+        assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
+        assert(w_gdiplus_GdipCreateBitmapFromScan0(2, 2, 0, F32, NULL, &bitmap) == Ok);
+        assert(w_gdiplus_GdipGetImageGraphicsContext(bitmap, &graphics) == Ok);
+        assert(w_gdiplus_GdipGetDC(graphics, &dc) == Ok && dc->bmp->own && !dc->bmp->alpha_dc);
+        w_gdi32_SetPixel(dc, 1, 1, 0x0000ff);
+        assert(w_gdiplus_GdipReleaseDC(graphics, dc) == Ok);
+        assert(w_gdiplus_GdipBitmapGetPixel(bitmap, 1, 1, &red) == Ok && red == 0xffff0000);
+        assert(w_gdiplus_GdipDeleteGraphics(graphics) == Ok);
+        assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
+
+        // The large PNG encoder must preserve pixels across its bounded
+        // compression buffer, including alpha and the second scanline.
+        assert(w_gdiplus_GdipCreateBitmapFromScan0(16385, 2, 0, FA, NULL, &bitmap) == Ok);
+        assert(w_gdiplus_GdipBitmapSetResolution(bitmap, 192, 192) == Ok);
+        assert(w_gdiplus_GdipBitmapSetPixel(bitmap, 0, 0, 0xff123456) == Ok);
+        bitmap->px[1] = 0xc8c70000; // exact premultiplied high channel with partial alpha
+        assert(w_gdiplus_GdipBitmapSetPixel(bitmap, 16383, 0, 0x80ff0000) == Ok);
+        assert(w_gdiplus_GdipBitmapSetPixel(bitmap, 16384, 0, 0xff00ff00) == Ok);
+        assert(w_gdiplus_GdipBitmapSetPixel(bitmap, 0, 1, 0xff0000ff) == Ok);
+        CFDataRef png = encode_large_png(bitmap);
+        assert(png && CFDataGetLength(png) > 8);
+        gimg *decoded = img_decode(png);
+        assert(decoded && decoded->w == bitmap->w && decoded->h == bitmap->h);
+        assert(!memcmp(decoded->px, bitmap->px, (size_t)bitmap->w * bitmap->h * 4));
+        assert(fabs(decoded->dpx - 192) < 1 && fabs(decoded->dpy - 192) < 1);
+        CFRelease(png);
+        assert(w_gdiplus_GdipDisposeImage(decoded) == Ok);
         assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
 
         // A draw within a distant row band must retain the original coordinate
@@ -144,5 +198,5 @@ int main(void) {
         assert(w_gdiplus_GdipDisposeImage(bitmap) == Ok);
         w_gdi32_DeleteDC(dc);
     }
-    puts("PASS: GDI transparency, antialiased text, overlapping blit, HDC acquisition, clipped row-band rendering, independent image snapshots, direct alpha blending, rectangular region bounds and 192 DPI.");
+    puts("PASS: GDI transparency, antialiased text, overlapping blit, shared and converted HDC acquisition, clipped row-band rendering, independent image snapshots, direct alpha blending, bounded PNG encoding, rectangular region bounds and 192 DPI.");
 }

@@ -2,6 +2,12 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 10
+
+- Removed full-image copies on every text draw into internally owned ARGB/PArgb bitmaps, retaining alpha and the conversion path for other image formats.
+- Added bounded scanline PNG encoding for large images, reducing peak memory and supporting PNG heights beyond one million pixels.
+- Verified identical 500- and 1,000-assignment PNGs, pixel-identical 5,000-assignment and mixed-chart exports, and complete PNG exports with 10,000 assignments at 2× and 30,000 assignments at 1×.
+
 ## Build 9
 
 - Reduced repeated native function lookups during chart text measurement.

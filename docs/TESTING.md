@@ -87,6 +87,28 @@ python3 -B stress_test.py 500 1000 --export
 
 The script preserves synthetic fixtures, PNGs and logs in `dist/stress/cases`, with a configurable timeout and sampled RSS guard. The icon, graphics, cache, sample engine, and 1×/2× large-file regressions also passed after both optimizations. NativeAOT used a new cache key for the changed managed assembly, and a second identical build reused the new object.
 
+## Build 10 PNG export benchmarks
+
+On the M1 with 8 GB RAM, the same native engine test opens, saves, reopens, executes and exports the entire initialized linear chart as a lossless PNG. Times include the complete test sequence, including the PNG export. The large-image encoder lowers the peak memory footprint by avoiding the full ImageIO pixel snapshot.
+
+| Increment assignments | DPI | PNG dimensions | Build 9 | Build 10 | Build 10 peak footprint |
+|---|---:|---|---:|---:|---:|
+| 500 | 2× | 241 × 53,041 | 10.88 s | 1.95 s | 138.3 MiB |
+| 1,000 | 2× | 241 × 105,541 | 43.01 s | 0.83 s | 254.4 MiB |
+| 5,000 | 2× | 241 × 525,541 | Stopped after 59 s | 2.81 s | 639.3 MiB |
+| 10,000 | 2× | 241 × 1,050,541 | — | 6.86 s | 1,244.1 MiB |
+| 20,000 | 1× | 129 × 1,120,289 | — | 8.25 s | 1,004.3 MiB |
+| 30,000 | 1× | 129 × 1,680,289 | — | 15.28 s | 1,543.9 MiB |
+| 10,000 with conditionals | 1× | 329 × 656,289 | — | 6.73 s | 1,209.6 MiB |
+
+The 500- and 1,000-increment PNG files were byte-identical to Build 9. A cold rerun of the 1,000-increment case took 3.14 seconds, and a subsequent warm rerun took 0.83 seconds. Final release retests produced byte-identical large PNGs to the earlier benchmark. An independent libpng reader compared every pixel of the 5,000-increment and mixed-chart PNGs against the ImageIO output from the intermediate shared-bitmap build; both had zero differing pixels. The same reader decoded every pixel of the 10,000, 20,000 and 30,000-increment PNGs, including visible text and shapes near the top, middle and bottom. PNG dimensions beyond the limits of some image viewers may require a smaller export scale; the native bitmap allocation limit of 268,435,456 pixels remains in place. These are engine tests of the same `Page.Create()` and `Image.Save()` calls used by the editor's bitmap export dialog. The native graphics/icon/cache tests, sample engine, 1×/2× file regressions, and 10,000- and 50,000-increment editor viewport engine regressions also passed.
+
+```bash
+python3 -B stress_test.py 500 1000 5000 10000 --export
+python3 -B stress_test.py 20000 30000 --export --scale 1
+python3 -B stress_test.py 10000 --mixed --export --scale 1
+```
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |
