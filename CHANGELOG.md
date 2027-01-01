@@ -2,6 +2,12 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 11
+
+- Reused the existing flowchart layout during scrolling, translating viewport coordinates and skipping off-screen nested drawing surfaces.
+- Preserved the editor's chart positioning and selection logic while making vertical and horizontal wheel/trackpad input proportional and combining adjacent queued wheel events.
+- Tested 25 scroll positions per case, up to 100,000 assignments, with pixel-identical viewport images and matching hit tests after a full redraw.
+
 ## Build 10
 
 - Removed full-image copies on every text draw into internally owned ARGB/PArgb bitmaps, retaining alpha and the conversion path for other image formats.

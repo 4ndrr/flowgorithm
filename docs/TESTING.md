@@ -109,6 +109,26 @@ python3 -B stress_test.py 20000 30000 --export --scale 1
 python3 -B stress_test.py 10000 --mixed --export --scale 1
 ```
 
+## Build 11 scrolling benchmarks
+
+On the M1 with 8 GB RAM, the isolated ARM64 engine measured 25 viewport movements after the initial chart layout. Each case scrolls through adjacent positions near the top, middle and bottom, then returns to the start, using a 1001 × 801 pixel viewport at 2× DPI. Times measure the viewport render only; they exclude opening the document and saving the comparison PNG. The median is across the 25 movements in a single run.
+
+| Increment assignments | Build 10 median | Build 11 median | Build 11 p95 |
+|---|---:|---:|---:|
+| 1,000 | 39 ms | 1 ms | 5 ms |
+| 10,000 | 506 ms | 10 ms | 24 ms |
+| 50,000 | 3,082 ms | 56 ms | 66 ms |
+| 100,000 | — | 171 ms | 318 ms |
+| 10,000 with conditionals | 774 ms | 12 ms | 23 ms |
+
+Every matching viewport PNG (initial, near top, middle, bottom and return) was byte-identical between Build 10 and Build 11 for the 1,000, 10,000, 50,000 and conditional cases. After a fast scroll in each Build 11 case, a full refresh produced identical PNGs and matching hit-test results. The 100,000-assignment benchmark also passed these checks. The native graphics/icon/cache tests, sample engine, 1×/2× FPRG regressions and full 10,000-assignment PNG export passed. In a separate real-editor QA build with synthetic vertical and horizontal wheel messages, a wide chart scrolled right, left, down and up, returning to pixel-identical chart views after reversing the movements. Physical trackpad feel has not been manually tested. The largest documents still require more rendering time and memory per movement.
+
+```bash
+bash engine.sh
+python3 -B scroll_test.py 1000 10000 50000 100000 --output dist/scroll-tests
+python3 -B scroll_test.py 10000 --mixed --output dist/scroll-tests
+```
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |

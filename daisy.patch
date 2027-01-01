@@ -856,8 +856,9 @@
 +#endif
 +    return (g_key[vk] & 0x80) != 0;
 +}
-@@ -44 +70,7 @@
+@@ -44,2 +70,30 @@
 -static void postt(uint32_t tid, w64win *w, uint32_t m, uint64_t wp, int64_t lp) { wake_for(tid); pthread_mutex_lock(&g_m); if (g_qw - g_qr < 4096) { g_qt[g_qw % 4096] = tid; msg64 *x = &g_q[g_qw++ % 4096]; x->h = w; x->m = m; x->w = wp; x->l = lp; x->t = (uint32_t)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000); x->x = (int)g_mx; x->y = (int)g_my; } else fprintf(stderr, "user32: message queue full\n"); pthread_cond_broadcast(&g_qc); pthread_mutex_unlock(&g_m); void w64_wake(void); w64_wake(); }
+-static void post(w64win *w, uint32_t m, uint64_t wp, int64_t lp) { if (w && m == 0x200) { pthread_mutex_lock(&g_m); for (uint32_t i = g_qr; i != g_qw; i++) { msg64 *x = &g_q[i % 4096]; if (x->h == w && x->m == m && (i + 1 == g_qw)) { x->w = wp; x->l = lp; x->x = (int)g_mx; x->y = (int)g_my; pthread_mutex_unlock(&g_m); return; } } pthread_mutex_unlock(&g_m); } postt(w ? w->tid : self(), w, m, wp, lp); }
 +static void postt(uint32_t tid, w64win *w, uint32_t m, uint64_t wp, int64_t lp) { wake_for(tid); pthread_mutex_lock(&g_m); if (g_qw - g_qr < 4096) { g_qt[g_qw % 4096] = tid; msg64 *x = &g_q[g_qw++ % 4096]; x->h = w; x->m = m;
 +#ifdef DAISY_MANAGED
 +    x->pad = flow_snapshot(m);
@@ -865,10 +866,33 @@
 +    x->pad = 0;
 +#endif
 +    x->w = wp; x->l = lp; x->t = (uint32_t)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000); x->x = (int)g_mx; x->y = (int)g_my; } else fprintf(stderr, "user32: message queue full\n"); pthread_cond_broadcast(&g_qc); pthread_mutex_unlock(&g_m); void w64_wake(void); w64_wake(); }
-@@ -85 +117 @@
++static void post(w64win *w, uint32_t m, uint64_t wp, int64_t lp) {
++#ifdef DAISY_MANAGED
++    /* An overloaded editor may have several trackpad events waiting. Combine
++       adjacent deltas in the same direction, preserving their total distance,
++       modifier snapshot and order relative to other queued input. */
++    if (w && (m == 0x20a || m == 0x20e) && !g_key[0x11]) {
++        pthread_mutex_lock(&g_m);
++        if (g_qw != g_qr) {
++            msg64 *last = &g_q[(g_qw - 1) % 4096];
++            int previous = (int16_t)(last->w >> 16), current = (int16_t)(wp >> 16);
++            int total = previous + current;
++            if (last->h == w && last->m == m && (last->w & 0xffff) == (wp & 0xffff) &&
++                last->pad == flow_snapshot(m) && ((previous > 0 && current > 0) || (previous < 0 && current < 0)) &&
++                total >= INT16_MIN && total <= INT16_MAX) {
++                last->w = (wp & 0xffff) | ((uint64_t)(uint16_t)total << 16);
++                last->l = lp; last->x = (int)g_mx; last->y = (int)g_my;
++                pthread_mutex_unlock(&g_m); return;
++            }
++        }
++        pthread_mutex_unlock(&g_m);
++    }
++#endif
++ if (w && m == 0x200) { pthread_mutex_lock(&g_m); for (uint32_t i = g_qr; i != g_qw; i++) { msg64 *x = &g_q[i % 4096]; if (x->h == w && x->m == m && (i + 1 == g_qw)) { x->w = wp; x->l = lp; x->x = (int)g_mx; x->y = (int)g_my; pthread_mutex_unlock(&g_m); return; } } pthread_mutex_unlock(&g_m); } postt(w ? w->tid : self(), w, m, wp, lp); }
+@@ -85 +139 @@
 -- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = c.origin.x, y = w64_screen().height - c.origin.y - c.size.height; post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)c.size.width << 32 | (uint32_t)(int)c.size.height)); }
 +- (void)moved { NSRect c = [w->win contentRectForFrameRect:w->win.frame]; int x = lround(c.origin.x * w64_ui_scale), y = lround(w64_screen().height - (c.origin.y + c.size.height) * w64_ui_scale); post(w, 0x7fe1, (uint64_t)(uint32_t)x << 32 | (uint32_t)y, (int64_t)((uint64_t)(uint32_t)(int)lround(c.size.width * w64_ui_scale) << 32 | (uint32_t)(int)lround(c.size.height * w64_ui_scale))); }
-@@ -98 +130,9 @@
+@@ -98 +152,9 @@
 -static uint8_t g_code[256]; static void keyev(w64win *w, int code, int down, int rep) { uint32_t vk = km[code & 127][0], sc = km[code & 127][1]; if (!vk) return; if (w64_input_tap) w64_input_tap(0, (int)((sc & 0xff) | (sc > 0xff ? 0x80 : 0)), down); g_code[vk & 255] = code & 127; uint32_t g = vk >= 0xa0 && vk <= 0xa1 ? 0x10 : vk >= 0xa2 && vk <= 0xa3 ? 0x11 : vk >= 0xa4 && vk <= 0xa5 ? 0x12 : vk; if (down && !g_key[vk]) { g_tog[vk] ^= 1; if (g != vk) g_tog[g] ^= 1; } g_key[vk] = down ? 0x80 : 0; if (g != vk) { uint32_t l = g == 0x10 ? 0xa0 : g == 0x11 ? 0xa2 : 0xa4; g_key[g] = (g_key[l] | g_key[l + 1]) & 0x80; } int sys = g == 0x12 || (g_key[0x12] && g != 0x11); rawpush(1, 0, 0, 0, 0, g, sc, !down); post(w, (sys ? 0x104 : 0x100) + !down, g, 1 | (int64_t)(sc & 0xff) << 16 | (int64_t)(sc >> 8) << 24 | (rep ? 1ll << 30 : 0) | (down ? 0 : 3ll << 30)); }
 +static uint8_t g_code[256]; static void keyev(w64win *w, int code, int down, int rep) { uint32_t vk = km[code & 127][0], sc = km[code & 127][1];
 +#ifdef DAISY_MANAGED
@@ -879,7 +903,7 @@
 +    if ((flow_event_input & FLOW_INPUT_NATIVE) && (flow_event_input & 0xffff)) sys = 0;
 +#endif
 +    post(w, (sys ? 0x104 : 0x100) + !down, g, 1 | (int64_t)(sc & 0xff) << 16 | (int64_t)(sc >> 8) << 24 | (rep ? 1ll << 30 : 0) | (down ? 0 : 3ll << 30)); }
-@@ -102,0 +143,34 @@
+@@ -102,0 +165,34 @@
 +#ifdef DAISY_MANAGED
 +/* Finder delivers documents as Cocoa application events, including at a cold
 +   launch. Keep them pending until the WinForms editor can consume them. */
@@ -914,7 +938,7 @@
 +    NSApp.delegate = delegate;
 +}
 +#endif
-@@ -128,0 +203,39 @@
+@@ -128,0 +225,39 @@
 +#ifdef DAISY_MANAGED
 +void w64_init_ui_scale(void) {
 +    const char *override = getenv("FLOW_UI_SCALE");
@@ -954,7 +978,7 @@
 +    }
 +}
 +#endif
-@@ -133 +246,7 @@
+@@ -133 +268,7 @@
 -        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height;
 +        if (w) { NSPoint p = e.window == w->win ? e.locationInWindow : [w->win convertPointFromScreen:[NSEvent mouseLocation]]; double H = w->win.contentView.bounds.size.height * w64_ui_scale; p.x *= w64_ui_scale; p.y *= w64_ui_scale;
 +#ifdef DAISY_MANAGED
@@ -963,7 +987,7 @@
 +                flow_sync_modifiers(w, e);
 +            if (flow_menu_key(e, w)) continue;
 +#endif
-@@ -134,0 +254,29 @@
+@@ -134,0 +276,29 @@
 +#ifdef DAISY_MANAGED
 +            case NSEventTypeKeyDown: {
 +                BOOL command = (e.modifierFlags & NSEventModifierFlagCommand) != 0;
@@ -993,9 +1017,34 @@
 +                if (e.keyCode == 57) keyev(w, e.keyCode, !g_key[0x14], 0);
 +                break;
 +#else
-@@ -138,0 +287 @@
+@@ -138,0 +309 @@
 +#endif
-@@ -166 +315,26 @@
+@@ -144 +315,23 @@
+-            case NSEventTypeScrollWheel: { int d = (int)(e.hasPreciseScrollingDeltas ? e.scrollingDeltaY * 12 : e.scrollingDeltaY * 120); g_mx = p.x; g_my = H - p.y; if (d) { mouse(w, 0x20a, 0, 0, 0x400, (uint64_t)(uint16_t)d << 16); if (w64_input_tap) w64_input_tap(3, d, 0); } break; }
++            case NSEventTypeScrollWheel: {
++                g_mx = p.x; g_my = H - p.y;
++#ifdef DAISY_MANAGED
++                static w64win *scroll_window; static double fractional_x, fractional_y;
++                BOOL precise = e.hasPreciseScrollingDeltas;
++                if (!precise || w != scroll_window || (e.phase & NSEventPhaseBegan)) {
++                    fractional_x = fractional_y = 0; scroll_window = w;
++                }
++                /* 120 units is one wheel notch. The editor uses eight device
++                   pixels per notch; precise Cocoa deltas are in points. */
++                double factor = precise ? 15.0 * w64_ui_scale : 120.0;
++                double x = -e.scrollingDeltaX * factor + fractional_x;
++                double y = e.scrollingDeltaY * factor + fractional_y;
++                int horizontal = x > INT16_MAX ? INT16_MAX : x < INT16_MIN ? INT16_MIN : (int)x;
++                int d = y > INT16_MAX ? INT16_MAX : y < INT16_MIN ? INT16_MIN : (int)y;
++                fractional_x = x - horizontal; fractional_y = y - d;
++                if (horizontal) mouse(w, 0x20e, 0, 0, 0x800, (uint64_t)(uint16_t)horizontal << 16);
++#else
++                int d = (int)(e.hasPreciseScrollingDeltas ? e.scrollingDeltaY * 12 : e.scrollingDeltaY * 120);
++#endif
++                if (d) { mouse(w, 0x20a, 0, 0, 0x400, (uint64_t)(uint16_t)d << 16); if (w64_input_tap) w64_input_tap(3, d, 0); }
++                break;
++            }
+@@ -166 +359,26 @@
 -U(TranslateMessage, int, msg64 *m) { if (m->m != 0x100 || (g_key[0x11] && !(g_key[0x12]))) { if (m->m == 0x100 && g_key[0x11] && m->w >= 'A' && m->w <= 'Z') post(m->h, 0x102, m->w - 64, m->l); return m->m == 0x100; } { uint16_t ty = g_typed[g_code[m->w & 255]]; if (ty) { post(m->h, 0x102, ty, m->l); return 1; } } uint32_t k = (uint32_t)m->w; int sh = g_key[0x10] != 0; uint32_t c = k >= 'A' && k <= 'Z' ? (sh ? k : k + 32) : k >= '0' && k <= '9' ? (sh ? ")!@#$%^&*("[k - '0'] : k) : k == 0x20 || k == 8 || k == 13 || k == 27 || k == 9 ? k : 0; if (!c) { static const char *t = "\xba;:\xbb=+\xbc,<\xbd-_\xbe.>\xbf/?\xc0`~\xdb[{\xdc\\|\xdd]}\xde'\""; for (int i = 0; t[i]; i += 3) if ((uint8_t)t[i] == k) c = t[i + 1 + sh]; } if (c) post(m->h, 0x102, c, m->l); return c != 0; }
 +static void translated_character(msg64 *message, uint32_t character) {
 +#ifdef DAISY_MANAGED
@@ -1023,7 +1072,7 @@
 +    }
 +#endif
 +    if (m->m != 0x100 || (ctrl && !alt)) { if (m->m == 0x100 && ctrl && m->w >= 'A' && m->w <= 'Z') translated_character(m, (uint32_t)m->w - 64); return m->m == 0x100; } { uint16_t ty = captured ? (uint16_t)input : g_typed[g_code[m->w & 255]]; if (ty) { translated_character(m, ty); return 1; } } uint32_t k = (uint32_t)m->w; if (captured && k != 8 && k != 9 && k != 13 && k != 27) return 0; uint32_t c = k >= 'A' && k <= 'Z' ? (sh ? k : k + 32) : k >= '0' && k <= '9' ? (sh ? ")!@#$%^&*("[k - '0'] : k) : k == 0x20 || k == 8 || k == 13 || k == 27 || k == 9 ? k : 0; if (!c) { static const char *t = "\xba;:\xbb=+\xbc,<\xbd-_\xbe.>\xbf/?\xc0`~\xdb[{\xdc\\|\xdd]}\xde'\""; for (int i = 0; t[i]; i += 3) if ((uint8_t)t[i] == k) c = t[i + 1 + sh]; } if (c) translated_character(m, c); return c != 0; }
-@@ -191,0 +366,355 @@
+@@ -191,0 +410,355 @@
 +#ifdef DAISY_MANAGED
 +/* Returned UTF-16 storage is valid until the next successful dequeue.
 +   This entry point is called only by the editor's WinForms UI timer. */
@@ -1379,7 +1428,7 @@
 +}
 +#endif
 +
-@@ -202 +731,9 @@
+@@ -202 +775,9 @@
 -static uint8_t keyst(int k) { k &= 255; uint8_t v = g_key[k] & 0x80; if (k == 0x14) v |= ([NSEvent modifierFlags] & NSEventModifierFlagCapsLock) ? 1 : 0; else if (k == 0x90) v |= 1; else v |= g_tog[k] & 1; return v; }
 +static uint8_t keyst(int k) { k &= 255; uint8_t v = g_key[k] & 0x80;
 +#ifdef DAISY_MANAGED
@@ -1390,25 +1439,25 @@
 +    }
 +#endif
 +    if (k == 0x14) v |= ([NSEvent modifierFlags] & NSEventModifierFlagCapsLock) ? 1 : 0; else if (k == 0x90) v |= 1; else v |= g_tog[k] & 1; return v; }
-@@ -205,2 +742,2 @@
+@@ -205,2 +786,2 @@
 -U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = m.x; p[1] = w64_screen().height - m.y; return 1; }
 -U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake(x, y)); return 1; }
 +U(GetCursorPos, int, int32_t *p) { if (g_tcur_on) { p[0] = g_tcur[0]; p[1] = g_tcur[1]; return 1; } NSPoint m = [NSEvent mouseLocation]; p[0] = lround(m.x * w64_ui_scale); p[1] = lround(w64_screen().height - m.y * w64_ui_scale); return 1; }
 +U(SetCursorPos, int, int x, int y) { if (g_tcur_on) { g_tcur[0] = x; g_tcur[1] = y; return 1; } { static int n; if (getenv("W64_TRACE") && n++ < 3) fprintf(stderr, "w64: SetCursorPos %d,%d owned %d\n", x, y, g_owned); } if (!g_owned) return 1; CGWarpMouseCursorPosition(CGPointMake((double)x / w64_ui_scale, (double)y / w64_ui_scale)); return 1; }
-@@ -218,2 +755,2 @@
+@@ -218,2 +799,2 @@
 -    case 2: case 3: case 9: case 10: case 20: case 21: return 17;      /* scroll bar width/height, thumb */
 -    case 11: case 12: case 13: case 14: return 32;                     /* icon, cursor */
 +    case 2: case 3: case 9: case 10: case 20: case 21: return 17 * w64_ui_scale;      /* scroll bar width/height, thumb */
 +    case 11: case 12: case 13: case 14: return 32 * w64_ui_scale;                     /* icon, cursor */
-@@ -226 +763 @@
+@@ -226 +807 @@
 -    case 49: case 50: return 16;                                       /* small icon */
 +    case 49: case 50: return 16 * w64_ui_scale;                                       /* small icon */
-@@ -276,2 +813,2 @@
+@@ -276,2 +857,2 @@
 -static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
 -U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
 +static void lfont(uint8_t *l) { memset(l, 0, 92); int32_t v[5] = {-12 * w64_ui_scale, 0, 0, 0, 400}; memcpy(l, v, 20); l[27] = 0x22; static const char a[] = "Arial"; for (int i = 0; i < 5; i++) l[28 + 2 * i] = a[i]; }
 +U(SystemParametersInfoW, int, uint32_t a, uint32_t b, uint8_t *p, uint32_t f) { if (!p) return 0; int32_t w = w64_screen().width, h = w64_screen().height; switch (a) { case 0x30: { int32_t r[4] = {0, 25 * w64_ui_scale, w, h}; memcpy(p, r, 16); return 1; } case 0x1f: lfont(p); return 1; case 0x29: { int32_t v[6] = {504, 1, 17, 17, 36, 22}; uint32_t n; memcpy(&n, p, 4); if (n < 500) return 0; memset(p + 4, 0, n - 4); memcpy(p + 4, v + 1, 20); int32_t sm[2] = {22, 22}; memcpy(p + 116, sm, 8); memcpy(p + 216, sm, 8); lfont(p + 24); lfont(p + 124); lfont(p + 224); lfont(p + 316); lfont(p + 408); return 1; } case 0x68: { uint32_t v = 3; memcpy(p, &v, 4); return 1; }
-@@ -378,2 +915,2 @@
+@@ -378,2 +959,2 @@
 -U(GetDpiForWindow, uint32_t, void *w) { return 96; }
 -U(GetDpiForSystem, uint32_t, void) { return 96; }
 +U(GetDpiForWindow, uint32_t, void *w) { return 96 * w64_ui_scale; }
@@ -1451,6 +1500,9 @@
 @@ -236 +240 @@
 -U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint(x, w64_screen().height - y) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }
 +U(WindowFromPoint, void *, uint64_t pt) { int x = (int)pt, y = (int)(pt >> 32); __block w64win *r = 0; on_main(^{ NSInteger n = [NSWindow windowNumberAtPoint:NSMakePoint((double)x / w64_ui_scale, (w64_screen().height - y) / w64_ui_scale) belowWindowWithWindowNumber:0]; for (int i = 0; i < g_nw; i++) if (g_w[i] && g_w[i]->win && !g_w[i]->parent && g_w[i]->win.windowNumber == n) r = g_w[i]; }); if (r) { w64win *kidat(w64win *, int, int); r = kidat(r, x - r->rx, y - r->ry); } if (!r) return fw_at(x, y, -1); return r; }
+@@ -299 +303 @@
+-    case 0x205: { int x, y; cscreen(w, &x, &y); wsend(w, 0x7b, (uint64_t)w, (int64_t)(int32_t)((uint32_t)(uint16_t)(y + (int16_t)(lp >> 16)) << 16 | (uint16_t)(x + (int16_t)lp))); return 0; } case 0x7b: if (w->parent) return wsend(w->parent, m, wp, lp); return 0; case 0x20a: if (w->parent) return wsend(w->parent, m, wp, lp); return 0;
++    case 0x205: { int x, y; cscreen(w, &x, &y); wsend(w, 0x7b, (uint64_t)w, (int64_t)(int32_t)((uint32_t)(uint16_t)(y + (int16_t)(lp >> 16)) << 16 | (uint16_t)(x + (int16_t)lp))); return 0; } case 0x7b: if (w->parent) return wsend(w->parent, m, wp, lp); return 0; case 0x20a: case 0x20e: if (w->parent) return wsend(w->parent, m, wp, lp); return 0;
 @@ -308 +312,9 @@
 -static int take(msg64 *o, w64win *w, uint32_t lo, uint32_t hi, int rm) { uint32_t me = self(); pthread_mutex_lock(&g_m); for (uint32_t i = g_qr; i != g_qw; i++) { msg64 x = g_q[i % 4096]; if ((g_qt[i % 4096] && g_qt[i % 4096] != me) || (w && x.h != w && w != (w64win *)-1 && !(x.m >= 0x100 && x.m <= 0x20e) && !(x.m == 0x7fe0 || x.m == 0x7fe1)) || ((lo || hi) && (x.m < lo || x.m > hi) && x.m != 0x7fe0 && x.m != 0x7fe1)) continue; *o = x; if (rm || x.m == 0x7fe0 || x.m == 0x7fe1) { for (uint32_t j = i; j != g_qr; j--) { g_q[j % 4096] = g_q[(j - 1) % 4096]; g_qt[j % 4096] = g_qt[(j - 1) % 4096]; } g_qr++; } pthread_mutex_unlock(&g_m); return 1; } int qc = 0, q = quit_take(me, rm, &qc) ? 0 : -1; if (q >= 0) { memset(o, 0, sizeof *o); o->m = 0x12; o->w = (uint64_t)(int64_t)qc; } pthread_mutex_unlock(&g_m); return q >= 0; }
 +static int take(msg64 *o, w64win *w, uint32_t lo, uint32_t hi, int rm) {

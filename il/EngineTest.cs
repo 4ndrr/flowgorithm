@@ -30,7 +30,9 @@ static class EngineTest {
       il.Emit(OpCodes.Call,fn("Flowgorithm.Main","get_Program"));
       il.Emit(OpCodes.Stloc,program);
     }
-    create();file("Open","Somtest.fprg");file("Save","Roundtrip.fprg");
+    create();file("Open","Somtest.fprg");
+    ScrollBench.Emit(m, main, program, say, print);
+    file("Save","Roundtrip.fprg");
     create();file("Open","Roundtrip.fprg");
     say("ExecuteStatement");il.Emit(OpCodes.Ldc_I4,1000000);il.Emit(OpCodes.Stloc,n);
     var loop=il.Create(OpCodes.Ldloc,program);

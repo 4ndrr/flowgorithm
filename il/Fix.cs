@@ -31,6 +31,7 @@ static class Fix {
   reads[1].Previous.OpCode=OpCodes.Nop; reads[1].Previous.Operand=null;
   reads[1].OpCode=OpCodes.Ldloc; reads[1].Operand=buffer;
   XmlSave.Apply(m);
+  ScrollPatch.Apply(m);
   FinderOpen.Apply(m, path);
   NativeMenuPatch.Apply(m, path);
   ExecutionSlices.Apply(m);
