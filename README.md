@@ -28,11 +28,12 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
-- **Build 11 (latest): much faster scrolling.** In tests, redrawing a 50,000-block chart after a scroll step went from about 3 seconds to 0.06 seconds. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
+- **Build 12 (latest): smoother scrolling for very large flowcharts.** The median render for a 50,000-block chart dropped from 56 ms to 3 ms, and Retina window presentation is faster. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
+- **Build 11: much faster scrolling.** In tests, redrawing a 50,000-block chart after a scroll step went from about 3 seconds to 0.06 seconds. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
 - **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
 - **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
 
-Build 11 includes everything from builds 9 and 10. See the [changelog](CHANGELOG.md) for older builds.
+Build 12 includes everything from builds 9, 10 and 11. See the [changelog](CHANGELOG.md) for older builds.
 
 ## Install
 
@@ -92,7 +93,7 @@ Recent builds are much faster with large charts. These are the main results on a
 
 | Test | Before | After |
 |---|---:|---:|
-| Redraw after a scroll step, 50,000 blocks | 3,082 ms (build 10) | **56 ms** (build 11) |
+| Redraw after a scroll step, 50,000 blocks | 3,082 ms (build 10) | **3 ms** (build 12) |
 | Test run with full PNG export, 1,000 blocks | 43.01 s (build 9) | **3.14 s** (build 10) |
 | Test run with a large chart, 25,000 blocks | 73.83 s (build 8) | **14.11 s** (build 9) |
 
@@ -101,15 +102,17 @@ These results come from automated tests that use a separate test version of the 
 <details>
 <summary>All benchmark results</summary>
 
-**Scrolling (build 11):** median time to redraw the visible part of the chart, over 25 scroll steps. Opening, running and exporting are not included.
+**Scrolling (builds 11 and 12):** median time to redraw the visible part of the chart, over 25 scroll steps. Opening, running and exporting are not included.
 
-| Blocks | Build 10 | Build 11 |
-|---|---:|---:|
-| 1,000 | 39 ms | 1 ms |
-| 10,000 | 506 ms | 10 ms |
-| 50,000 | 3,082 ms | 56 ms |
-| 100,000 | not tested | 171 ms |
-| 10,000 with branches | 774 ms | 12 ms |
+| Blocks | Build 10 | Build 11 | Build 12 |
+|---|---:|---:|---:|
+| 1,000 | 39 ms | 1 ms | 1 ms |
+| 10,000 | 506 ms | 10 ms | 1 ms |
+| 50,000 | 3,082 ms | 56 ms | 3 ms |
+| 100,000 | not tested | 171 ms | 5–6 ms |
+| 10,000 with branches | 774 ms | 12 ms | 1 ms |
+
+A separate Build 12 real-editor test with simulated 60 Hz wheel input and 50,000 blocks averaged about 42 changed window-surface presentations per second. A steady 60 FPS has not been established.
 
 **PNG export (build 10):** total time to open, save, reopen, run and export the full chart.
 
@@ -131,7 +134,7 @@ These results come from automated tests that use a separate test version of the 
 | 50,000 | not tested | 35.64 s | 990.5 MiB |
 | 100,000 | not tested | 96.15 s | 2.19 GiB |
 
-All listed build 9 and build 10 tests gave the correct program output. In all three builds, images that could be compared with the previous build were identical.
+All listed build 9 and build 10 tests gave the correct program output. The Build 11 and 12 scrolling tests verified rendered views and hit testing. All 35 corresponding Build 12 viewport PNGs matched Build 11.
 
 </details>
 

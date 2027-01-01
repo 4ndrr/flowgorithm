@@ -120,6 +120,20 @@ static class ScrollBench
         }
         il.Emit(OpCodes.Ldloc, hits); il.Emit(OpCodes.Ldc_I4_0); il.Emit(OpCodes.Cgt); il.Emit(OpCodes.Br, checkedHits);
         il.Append(mismatch); il.Append(checkedHits); print(module.TypeSystem.Boolean);
+        // A running program's current statement can be outside an indexed
+        // viewport. Auto-scroll must use its updated absolute bounds.
+        Move(0, 0);
+        il.Emit(OpCodes.Ldloc, program); il.Emit(OpCodes.Callvirt, Method(programType,"ExecuteStatement",0)); il.Emit(OpCodes.Pop);
+        Move(2, -47); Move(2, 0);
+        il.Emit(OpCodes.Ldloc, program); il.Emit(OpCodes.Ldc_I4,30);
+        il.Emit(OpCodes.Callvirt, Method(programType,"SetWindowCurrentStatement",1)); il.Emit(OpCodes.Pop);
+        var getWindow = Method(pageType,"get_Window",0);
+        var autoWindow = new VariableDefinition(getWindow.ReturnType); main.Body.Variables.Add(autoWindow);
+        var top = new MethodReference("get_Top",module.TypeSystem.Int32,getWindow.ReturnType) { HasThis = true };
+        say("Execution auto-scroll returned near start");
+        il.Emit(OpCodes.Ldloc,program); il.Emit(OpCodes.Callvirt,getWindow); il.Emit(OpCodes.Stloc,autoWindow);
+        il.Emit(OpCodes.Ldloca,autoWindow); il.Emit(OpCodes.Call,top); il.Emit(OpCodes.Ldc_I4,1000); il.Emit(OpCodes.Clt);
+        print(module.TypeSystem.Boolean);
         say("Scroll benchmark complete");
         if (main.ReturnType.Name != "Void") il.Emit(OpCodes.Ldc_I4_0);
         il.Emit(OpCodes.Ret);

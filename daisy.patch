@@ -32,7 +32,7 @@
 +        subprocess.run(['dotnet', 'exec', os.environ['FLOW_MENU_CSC'], '-nologo', '-nostdlib+',
 +                        '-target:library', '-optimize+', '-deterministic+', '-out:' + menu_dll]
 +                       + ['-r:' + paths[name + '.dll'] for name in menu_refs]
-+                       + [os.environ['FLOW_MENU_SOURCE']], check=True)
++                       + [os.environ['FLOW_MENU_SOURCE']] + ([os.environ['FLOW_VIEWPORT_SOURCE']] if os.environ.get('FLOW_VIEWPORT_SOURCE') else []), check=True)
 +        mine.append(menu_dll)
 @@ -771,0 +790,3 @@
 +        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/System.Windows.Forms.dll", "--fix"], check=True)
@@ -106,19 +106,60 @@
 +        }
 +    }
 +}
-@@ -179 +208 @@
+@@ -171,0 +201,33 @@
++#ifdef DAISY_MANAGED
++#include <IOSurface/IOSurface.h>
++/* Transfer an immutable, opaque BGRA snapshot directly to Core Animation.
++   Each presentation owns its surface until the layer releases it. */
++static int show_iosurface(void *window, const uint32_t *pixels, int width, int height) {
++    @autoreleasepool {
++        NSView *view = w64_view(window);
++        if (!view) return 0;
++        IOSurfaceRef surface = IOSurfaceCreate((CFDictionaryRef)@{
++            (id)kIOSurfaceWidth: @(width), (id)kIOSurfaceHeight: @(height),
++            (id)kIOSurfaceBytesPerElement: @4, (id)kIOSurfacePixelFormat: @((uint32_t)'BGRA')
++        });
++        if (!surface) return 0;
++        if (IOSurfaceLock(surface, 0, NULL) != kIOReturnSuccess) { CFRelease(surface); return 0; }
++        uint8_t *destination = IOSurfaceGetBaseAddress(surface);
++        size_t stride = IOSurfaceGetBytesPerRow(surface);
++        for (int y = 0; y < height; y++) {
++            uint32_t *row = (uint32_t *)(destination + (size_t)y * stride);
++            const uint32_t *source = pixels + (size_t)y * width;
++            for (int x = 0; x < width; x++) row[x] = source[x] | 0xff000000u;
++        }
++        if (IOSurfaceUnlock(surface, 0, NULL) != kIOReturnSuccess) { CFRelease(surface); return 0; }
++        void (^present)(void) = ^{
++            [CATransaction begin]; [CATransaction setDisableActions:YES];
++            if (![view.layer isKindOfClass:[CAMetalLayer class]]) view.layer.contents = (id)surface;
++            [CATransaction commit]; CFRelease(surface);
++        };
++        if (pthread_main_np()) { present(); [CATransaction flush]; }
++        else dispatch_async(dispatch_get_main_queue(), present);
++        return 1;
++    }
++}
++#endif
+@@ -175,0 +238,4 @@
++#ifdef DAISY_MANAGED
++    if (!show_iosurface(g_srf[i].w, g_srf[i].px, W, H))
++#endif
++    {
+@@ -176,0 +243 @@
++    }
+@@ -179 +246 @@
 -static int srf(void *w) { NSView *vw = w64_view(w); if (!vw) return -1; void w64_client_size(void *, int *, int *); int W = 0, H = 0, f = -1; w64_client_size(w, &W, &H); for (int i = 0; i < 128; i++) { if (g_srf[i].w == w) { f = i; break; } if (!g_srf[i].w && f < 0) f = i; } if (f < 0 || W < 1 || H < 1) return -1; if (g_srf[f].w != w || g_srf[f].W != W || g_srf[f].H != H) { uint32_t *n = calloc((size_t)W * H, 4); if (g_srf[f].w == w && g_srf[f].px) for (int y = 0; y < H && y < g_srf[f].H; y++) memcpy(n + (size_t)y * W, g_srf[f].px + (size_t)y * g_srf[f].W, 4 * (W < g_srf[f].W ? W : g_srf[f].W)); free(g_srf[f].px); if (g_srf[f].w != w) g_srf[f].n = 0; g_srf[f].px = n; g_srf[f].w = w; g_srf[f].W = W; g_srf[f].H = H; } return f; }
 +static int srf(void *w) { NSView *vw = w64_view(w); if (!vw) return -1; void w64_client_size(void *, int *, int *); int W = 0, H = 0, f = -1; w64_client_size(w, &W, &H); for (int i = 0; i < 128; i++) { if (g_srf[i].w == w) { f = i; break; } if (!g_srf[i].w && f < 0) f = i; } if (f < 0 || W < 1 || H < 1) return -1; if (g_srf[f].w != w || g_srf[f].W != W || g_srf[f].H != H) { uint32_t *n = calloc((size_t)W * H, 4); if (!n) return -1; if (g_srf[f].w == w && g_srf[f].px) for (int y = 0; y < H && y < g_srf[f].H; y++) memcpy(n + (size_t)y * W, g_srf[f].px + (size_t)y * g_srf[f].W, 4 * (W < g_srf[f].W ? W : g_srf[f].W)); free(g_srf[f].px); if (g_srf[f].w != w) g_srf[f].n = 0; g_srf[f].px = n; g_srf[f].w = w; g_srf[f].W = W; g_srf[f].H = H; } return f; }
-@@ -186 +215 @@
+@@ -186 +253 @@
 -static CGContextRef cg(gdc *d, tgt *t) { gobj *b = t->real; if (b->bpp != 32) return 0; int H = abs(b->h); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(b->bits, b->w, H, 8, b->stride, cs, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little); CGColorSpaceRelease(cs); if (!c) return 0; if (b->h < 0) { CGContextTranslateCTM(c, 0, H); CGContextScaleCTM(c, 1, -1); } if (d->eff) { CGRect *q = malloc(sizeof *q * (d->eff->nr + 1)); for (int i = 0; i < d->eff->nr; i++) { int32_t *r = d->eff->rr + 4 * i; q[i] = CGRectMake(r[0], r[1], r[2] - r[0], r[3] - r[1]); } if (d->eff->nr) CGContextClipToRects(c, q, d->eff->nr); else CGContextClipToRect(c, CGRectZero); free(q); } CGContextTranslateCTM(c, DX(d), DY(d)); return c; }
 +static CGContextRef cg(gdc *d, tgt *t) { gobj *b = t->real; if (b->bpp != 32) return 0; int H = abs(b->h); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(b->bits, b->w, H, 8, b->stride, cs, (b->alpha_dc ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst) | kCGBitmapByteOrder32Little); CGColorSpaceRelease(cs); if (!c) return 0; if (b->h < 0) { CGContextTranslateCTM(c, 0, H); CGContextScaleCTM(c, 1, -1); } if (d->eff) { CGRect *q = malloc(sizeof *q * (d->eff->nr + 1)); if (!q) { CGContextRelease(c); return 0; } for (int i = 0; i < d->eff->nr; i++) { int32_t *r = d->eff->rr + 4 * i; q[i] = CGRectMake(r[0], r[1], r[2] - r[0], r[3] - r[1]); } if (d->eff->nr) CGContextClipToRects(c, q, d->eff->nr); else CGContextClipToRect(c, CGRectZero); free(q); } CGContextTranslateCTM(c, DX(d), DY(d)); return c; }
-@@ -233,3 +262,2 @@
+@@ -233,3 +300,2 @@
 -W64(user32, CopyIcon, void *, gobj *i) { return i; }
 -W64(user32, DestroyIcon, int, gobj *i) { return 1; }
 -W64(user32, CopyImage, void *, gobj *b, uint32_t t, int x, int y, uint32_t f) { if (!OK(b)) return b; if (b->kind == 8) return b; if (b->kind != 1) return 0; gobj *o = bmp(x ? x : b->w, y ? -y : b->h, f & 0x2000 ? 32 : b->bpp); memcpy(o->pal, b->pal, 1024); for (int v = 0; v < abs(o->h); v++) for (int u = 0; u < o->w; u++) setpix(o, u, v, pix(b, u * b->w / o->w, v * abs(b->h) / abs(o->h))); return o; }
 +#include "stockicon.h"
 +W64(user32, CopyImage, void *, gobj *b, uint32_t t, int x, int y, uint32_t f) { if (!OK(b)) return b; if (b->kind == 8) return copy_icon(b,x,y); if (b->kind != 1) return 0; gobj *o = bmp(x ? x : b->w, y ? -y : b->h, f & 0x2000 ? 32 : b->bpp); memcpy(o->pal, b->pal, 1024); for (int v = 0; v < abs(o->h); v++) for (int u = 0; u < o->w; u++) setpix(o, u, v, pix(b, u * b->w / o->w, v * abs(b->h) / abs(o->h))); return o; }
-@@ -237 +265,14 @@
+@@ -237 +303,14 @@
 -gobj *w64_new_bitmap(int w, int h) { return bmp(w, -h, 32); } uint32_t w64_pixel(const gobj *b, int x, int y) { return pix(b, x, y); }
 +gobj *w64_new_bitmap(int w, int h) { return bmp(w, -h, 32); }
 +/* Top-down, premultiplied GDI+ pixels remain owned by the originating image.

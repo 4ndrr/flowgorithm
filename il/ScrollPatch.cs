@@ -47,56 +47,19 @@ static class ScrollPatch
         var rectangle = window.FieldType;
         var revision = NewField(canvas, "daisyRegionRevision", ts.Int64);
         var reuse = NewField(canvas, "daisyReuseViewport", ts.Boolean);
-        var viewportWidth = NewField(canvas, "daisyViewportWidth", ts.Int32);
-        var viewportHeight = NewField(canvas, "daisyViewportHeight", ts.Int32);
+        var viewport = NewField(canvas, "daisyViewport", rectangle);
         var chart = Field(page, "Chart");
         var image = Field(page, "bufferImage");
         var margin = Field(page, "Margin");
         var valid = NewField(page, "daisyScrollValid", ts.Boolean);
+        var verified = NewField(page, "daisyScrollVerified", ts.Boolean);
         var renderedChart = NewField(page, "daisyRenderedChart", chart.FieldType);
         var renderedRevision = NewField(page, "daisyRenderedRevision", ts.Int64);
         var renderedMargin = NewField(page, "daisyRenderedMargin", ts.Int32);
         var calc = Method(canvas, "CalculateRegions", 5);
         Increment(calc.Body.GetILProcessor(), revision, calc.Body.Instructions.First());
 
-        // The same function can be used by the export dialog, which also
-        // changes its region coordinates. Track this on the canvas itself.
-        var shift = NewMethod(canvas, "DaisyShiftViewport", ts.Void, ts.Int32, ts.Int32);
-        shift.Body.InitLocals = true;
-        var shiftIl = shift.Body.GetILProcessor();
-        var index = new VariableDefinition(ts.Int32);
-        var child = new VariableDefinition(item);
-        var nested = new VariableDefinition(canvas);
-        shift.Body.Variables.Add(index); shift.Body.Variables.Add(child); shift.Body.Variables.Add(nested);
-        var offset = RectangleMethod(rectangle, "Offset", ts.Void, ts.Int32, ts.Int32);
-        var list = Field(canvas, "items");
-        var listType = list.FieldType.Resolve();
-        var getItem = Method(listType, "get_Item", 1);
-        // Count is inherited from ArrayList, and the original Canvas loop
-        // already has the reference to its precise runtime method.
-        var getCount = calc.Body.Instructions.Select(instruction => instruction.Operand).OfType<MethodReference>()
-            .Single(reference => reference.Name == "get_Count");
-        shiftIl.Emit(OpCodes.Ldarg_0); shiftIl.Emit(OpCodes.Dup); shiftIl.Emit(OpCodes.Ldfld, revision);
-        shiftIl.Emit(OpCodes.Ldc_I8, 1L); shiftIl.Emit(OpCodes.Add); shiftIl.Emit(OpCodes.Stfld, revision);
-        shiftIl.Emit(OpCodes.Ldarg_0); shiftIl.Emit(OpCodes.Ldflda, window);
-        shiftIl.Emit(OpCodes.Ldarg_1); shiftIl.Emit(OpCodes.Ldarg_2); shiftIl.Emit(OpCodes.Call, offset);
-        shiftIl.Emit(OpCodes.Ldc_I4_0); shiftIl.Emit(OpCodes.Stloc, index);
-        var check = shiftIl.Create(OpCodes.Ldloc, index);
-        var loop = shiftIl.Create(OpCodes.Ldarg_0);
-        var primitive = shiftIl.Create(OpCodes.Ldloc, child);
-        var advance = shiftIl.Create(OpCodes.Ldloc, index);
-        shiftIl.Emit(OpCodes.Br, check);
-        shiftIl.Append(loop); shiftIl.Emit(OpCodes.Ldfld, list); shiftIl.Emit(OpCodes.Ldloc, index);
-        shiftIl.Emit(OpCodes.Callvirt, getItem); shiftIl.Emit(OpCodes.Stloc, child);
-        shiftIl.Emit(OpCodes.Ldloc, child); shiftIl.Emit(OpCodes.Isinst, canvas); shiftIl.Emit(OpCodes.Stloc, nested);
-        shiftIl.Emit(OpCodes.Ldloc, nested); shiftIl.Emit(OpCodes.Brfalse, primitive);
-        shiftIl.Emit(OpCodes.Ldloc, nested); shiftIl.Emit(OpCodes.Ldarg_1); shiftIl.Emit(OpCodes.Ldarg_2);
-        shiftIl.Emit(OpCodes.Call, shift); shiftIl.Emit(OpCodes.Br, advance);
-        shiftIl.Append(primitive); shiftIl.Emit(OpCodes.Ldflda, window);
-        shiftIl.Emit(OpCodes.Ldarg_1); shiftIl.Emit(OpCodes.Ldarg_2); shiftIl.Emit(OpCodes.Call, offset);
-        shiftIl.Append(advance); shiftIl.Emit(OpCodes.Ldc_I4_1); shiftIl.Emit(OpCodes.Add); shiftIl.Emit(OpCodes.Stloc, index);
-        shiftIl.Append(check); shiftIl.Emit(OpCodes.Ldarg_0); shiftIl.Emit(OpCodes.Ldfld, list);
-        shiftIl.Emit(OpCodes.Callvirt, getCount); shiftIl.Emit(OpCodes.Blt, loop); shiftIl.Emit(OpCodes.Ret);
+        ViewportRenderPatch.Apply(module, reuse, viewport);
 
         var create = Method(canvas, "Create", 2);
         var createIl = create.Body.GetILProcessor();
@@ -106,34 +69,6 @@ static class ScrollPatch
         if (calculationStart.OpCode != OpCodes.Ldarg_0) throw new InvalidDataException("Unexpected region calculation.");
         foreach (var instruction in new[] {createIl.Create(OpCodes.Ldarg_0), createIl.Create(OpCodes.Ldfld, reuse),
             createIl.Create(OpCodes.Brtrue, calculation.Next)}) createIl.InsertBefore(calculationStart, instruction);
-
-        // A conservative bounds check skips off-screen nested canvases.
-        // Keep sorting visible canvases, since a normal layout-only refresh
-        // may have rebuilt the child lists without drawing them.
-        var draw = Method(canvas, "Draw", 1);
-        var drawIl = draw.Body.GetILProcessor();
-        var sortCall = draw.Body.Instructions.Single(instruction => instruction.Operand is MethodReference reference && reference.Name == "Sort");
-        var sortStart = sortCall.Previous;
-        var endDraw = draw.Body.Instructions.Last();
-        var padding = new VariableDefinition(ts.Int32);
-        draw.Body.Variables.Add(padding); draw.Body.InitLocals = true;
-        var guards = new List<Instruction> {
-            drawIl.Create(OpCodes.Ldarg_1), drawIl.Create(OpCodes.Ldfld, reuse), drawIl.Create(OpCodes.Brfalse, sortStart),
-            drawIl.Create(OpCodes.Ldarg_0), drawIl.Create(OpCodes.Ldarg_1), drawIl.Create(OpCodes.Beq, sortStart),
-            drawIl.Create(OpCodes.Ldarg_1), drawIl.Create(OpCodes.Callvirt, Method(canvas, "get_Scale", 0)),
-            drawIl.Create(OpCodes.Ldc_I4, 16), drawIl.Create(OpCodes.Mul), drawIl.Create(OpCodes.Stloc, padding)
-        };
-        foreach (var side in new[] { "Right", "Bottom", "Left", "Top" }) {
-            bool far = side == "Right" || side == "Bottom";
-            guards.Add(drawIl.Create(OpCodes.Ldarg_0)); guards.Add(drawIl.Create(OpCodes.Ldflda, window));
-            guards.Add(drawIl.Create(OpCodes.Call, RectangleMethod(rectangle,"get_"+side,ts.Int32)));
-            guards.Add(drawIl.Create(OpCodes.Ldloc, padding)); guards.Add(drawIl.Create(far ? OpCodes.Add : OpCodes.Sub));
-            if (far) guards.Add(drawIl.Create(OpCodes.Ldc_I4_0));
-            else { guards.Add(drawIl.Create(OpCodes.Ldarg_1)); guards.Add(drawIl.Create(OpCodes.Ldfld, side == "Left" ? viewportWidth : viewportHeight)); }
-            guards.Add(drawIl.Create(far ? OpCodes.Blt : OpCodes.Bgt, endDraw));
-        }
-        guards.Add(drawIl.Create(OpCodes.Br, sortStart));
-        foreach (var instruction in guards) drawIl.InsertBefore(sortStart, instruction);
 
         // Chart changes retain the ordinary redraw path. Mark the geometry
         // valid at the common exit of layout, with or without a new bitmap.
@@ -146,7 +81,8 @@ static class ScrollPatch
             redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldfld, chart), redrawIl.Create(OpCodes.Stfld, renderedChart),
             redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldfld, chart), redrawIl.Create(OpCodes.Ldfld, revision), redrawIl.Create(OpCodes.Stfld, renderedRevision),
             redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldfld, margin), redrawIl.Create(OpCodes.Stfld, renderedMargin),
-            redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldc_I4_1), redrawIl.Create(OpCodes.Stfld, valid)
+            redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldc_I4_1), redrawIl.Create(OpCodes.Stfld, valid),
+            redrawIl.Create(OpCodes.Ldarg_0), redrawIl.Create(OpCodes.Ldc_I4_0), redrawIl.Create(OpCodes.Stfld, verified)
         };
         // Both actual rendering and layout-only refresh converge here.
         foreach (var instruction in redraw.Body.Instructions.Where(instruction => instruction.Operand == afterRendered).ToArray())
@@ -158,7 +94,14 @@ static class ScrollPatch
             il.InsertBefore(first, il.Create(OpCodes.Ldarg_0)); il.InsertBefore(first, il.Create(OpCodes.Ldc_I4_0));
             il.InsertBefore(first, il.Create(OpCodes.Stfld, valid));
         }
-        var tryScroll = NewMethod(page, "DaisyTryScroll", ts.Boolean, ts.Int32, ts.Int32, ts.Int32, ts.Int32);
+        // Pointer state changes can alter highlighting without rebuilding the
+        // layout. Recheck the render state on the first subsequent scroll.
+        foreach (var method in page.Methods.Where(method => method.Name is "HandleMouseMove" or "HandleMouseDown" or "HandleMouseUp" or "ClearMouseOver" or "ClearSelection")) {
+            var il = method.Body.GetILProcessor(); var first = method.Body.Instructions.First();
+            il.InsertBefore(first, il.Create(OpCodes.Ldarg_0)); il.InsertBefore(first, il.Create(OpCodes.Ldc_I4_0));
+            il.InsertBefore(first, il.Create(OpCodes.Stfld, verified));
+        }
+        var tryScroll = NewMethod(page, "DaisyTryScroll", ts.Boolean, ts.Int32, ts.Int32, ts.Int32, ts.Int32, ts.Boolean);
         var scrollIl = tryScroll.Body.GetILProcessor();
         var failure = scrollIl.Create(OpCodes.Ldc_I4_0);
         var unchanged = scrollIl.Create(OpCodes.Ldc_I4_1);
@@ -182,17 +125,27 @@ static class ScrollPatch
         var colorEqual = new MethodReference("op_Equality", ts.Boolean, backColor.FieldType);
         colorEqual.Parameters.Add(new ParameterDefinition(backColor.FieldType)); colorEqual.Parameters.Add(new ParameterDefinition(backColor.FieldType));
         PageField(backColor); ChartField(Field(canvas, "BackColor")); scrollIl.Emit(OpCodes.Call, colorEqual); scrollIl.Emit(OpCodes.Brfalse, failure);
-        PageField(chart); scrollIl.Emit(OpCodes.Ldarg_0); scrollIl.Emit(OpCodes.Callvirt, Method(chartItem, "NeedsRedraw", 1)); scrollIl.Emit(OpCodes.Brtrue, failure);
+        // A completed layout is unchanged between consecutive scrolling
+        // events. Check all rendering flags once, or every time while running.
+        var check = scrollIl.Create(OpCodes.Ldarg_0);
+        var ready = scrollIl.Create(OpCodes.Nop);
+        scrollIl.Emit(OpCodes.Ldarg, tryScroll.Parameters[4]); scrollIl.Emit(OpCodes.Brtrue, check);
+        PageField(verified); scrollIl.Emit(OpCodes.Brtrue, ready);
+        scrollIl.Append(check); scrollIl.Emit(OpCodes.Ldfld, chart); scrollIl.Emit(OpCodes.Ldarg_0);
+        scrollIl.Emit(OpCodes.Callvirt, Method(chartItem, "NeedsRedraw", 1)); scrollIl.Emit(OpCodes.Brtrue, failure);
+        scrollIl.Emit(OpCodes.Ldarg_0); scrollIl.Emit(OpCodes.Ldc_I4_1); scrollIl.Emit(OpCodes.Stfld, verified);
+        scrollIl.Append(ready);
         var left = Field(page, "windowLeft"); var top = Field(page, "windowTop");
         var changed = scrollIl.Create(OpCodes.Ldarg_0);
         PageField(left); scrollIl.Emit(OpCodes.Ldarg_1); scrollIl.Emit(OpCodes.Bne_Un, changed);
         PageField(top); scrollIl.Emit(OpCodes.Ldarg_2); scrollIl.Emit(OpCodes.Beq, unchanged);
         scrollIl.Append(changed); scrollIl.Emit(OpCodes.Ldc_I4_0); scrollIl.Emit(OpCodes.Stfld, valid);
-        PageField(chart); PageField(left); scrollIl.Emit(OpCodes.Ldarg_1); scrollIl.Emit(OpCodes.Sub);
-        PageField(top); scrollIl.Emit(OpCodes.Ldarg_2); scrollIl.Emit(OpCodes.Sub); scrollIl.Emit(OpCodes.Call, shift);
         StorePageField(left, 1); StorePageField(top, 2);
-        PageField(chart); scrollIl.Emit(OpCodes.Ldarg_3); scrollIl.Emit(OpCodes.Ldc_I4_1); scrollIl.Emit(OpCodes.Add); scrollIl.Emit(OpCodes.Stfld, viewportWidth);
-        PageField(chart); scrollIl.Emit(OpCodes.Ldarg, tryScroll.Parameters[3]); scrollIl.Emit(OpCodes.Ldc_I4_1); scrollIl.Emit(OpCodes.Add); scrollIl.Emit(OpCodes.Stfld, viewportHeight);
+        PageField(chart); scrollIl.Emit(OpCodes.Ldarg_1); scrollIl.Emit(OpCodes.Ldarg_2);
+        scrollIl.Emit(OpCodes.Ldarg_3); scrollIl.Emit(OpCodes.Ldc_I4_1); scrollIl.Emit(OpCodes.Add);
+        scrollIl.Emit(OpCodes.Ldarg, tryScroll.Parameters[3]); scrollIl.Emit(OpCodes.Ldc_I4_1); scrollIl.Emit(OpCodes.Add);
+        scrollIl.Emit(OpCodes.Newobj, RectangleMethod(rectangle,".ctor",ts.Void,ts.Int32,ts.Int32,ts.Int32,ts.Int32));
+        scrollIl.Emit(OpCodes.Stfld,viewport);
         PageField(chart); scrollIl.Emit(OpCodes.Ldc_I4_1); scrollIl.Emit(OpCodes.Stfld, reuse);
         var tryStart = scrollIl.Create(OpCodes.Ldarg_0); scrollIl.Append(tryStart);
         PageField(chart); scrollIl.Emit(OpCodes.Ldarg_0); scrollIl.Emit(OpCodes.Call, Method(page,"get_Window",0));
@@ -215,9 +168,11 @@ static class ScrollPatch
         var getBufferedImage = NewMethod(page, "DaisyGetBufferedImage", getImage.ReturnType);
         var bufferedIl = getBufferedImage.Body.GetILProcessor();
         bufferedIl.Emit(OpCodes.Ldarg_0); bufferedIl.Emit(OpCodes.Ldfld, image); bufferedIl.Emit(OpCodes.Ret);
+        var fastScroll = NewField(program, "daisyFastScroll", ts.Boolean);
         var scrollViewport = NewMethod(program, "ScrollViewport", getImage.ReturnType, ts.Int32, ts.Int32, ts.Int32, ts.Int32);
         var scrollProgramIl = scrollViewport.Body.GetILProcessor();
         var rect = new VariableDefinition(rectangle); scrollViewport.Body.Variables.Add(rect); scrollViewport.Body.InitLocals = true;
+        scrollProgramIl.Emit(OpCodes.Ldarg_0); scrollProgramIl.Emit(OpCodes.Ldc_I4_0); scrollProgramIl.Emit(OpCodes.Stfld, fastScroll);
         scrollProgramIl.Emit(OpCodes.Ldarg_0);
         foreach (var parameter in scrollViewport.Parameters) scrollProgramIl.Emit(OpCodes.Ldarg, parameter);
         scrollProgramIl.Emit(OpCodes.Call, Method(program,"GetCenteredRect",4)); scrollProgramIl.Emit(OpCodes.Stloc, rect);
@@ -225,9 +180,13 @@ static class ScrollPatch
         foreach (string property in new[] {"Left","Top","Width","Height"}) {
             scrollProgramIl.Emit(OpCodes.Ldloca, rect); scrollProgramIl.Emit(OpCodes.Call, RectangleMethod(rectangle,"get_"+property,ts.Int32));
         }
+        scrollProgramIl.Emit(OpCodes.Ldarg_0); scrollProgramIl.Emit(OpCodes.Call, Method(program,"get_IsRunning",0));
         scrollProgramIl.Emit(OpCodes.Call, tryScroll);
         var fallback = scrollProgramIl.Create(OpCodes.Ldarg_0);
         scrollProgramIl.Emit(OpCodes.Brfalse, fallback);
+        scrollProgramIl.Emit(OpCodes.Ldarg_0); scrollProgramIl.Emit(OpCodes.Ldarg_0);
+        scrollProgramIl.Emit(OpCodes.Call, Method(program,"get_IsRunning",0)); scrollProgramIl.Emit(OpCodes.Ldc_I4_0);
+        scrollProgramIl.Emit(OpCodes.Ceq); scrollProgramIl.Emit(OpCodes.Stfld, fastScroll);
         scrollProgramIl.Emit(OpCodes.Ldarg_0); scrollProgramIl.Emit(OpCodes.Call, getBufferedImage); scrollProgramIl.Emit(OpCodes.Ret);
         scrollProgramIl.Append(fallback);
         foreach (var parameter in scrollViewport.Parameters) scrollProgramIl.Emit(OpCodes.Ldarg, parameter);
@@ -236,6 +195,8 @@ static class ScrollPatch
 
         var gui = module.GetType("Flowgorithm.GUI");
         var editorUi = module.GetType("Flowgorithm.GUI/EditorUI");
+        var main = Method(module.GetType("Flowgorithm.Main"),"get_Program",0);
+        var present = ScrollPresentation(module, getImage.ReturnType);
         var scrollTo = NewMethod(editorUi, "DaisyScrollTo", ts.Void, ts.Int32, ts.Int32);
         var uiIl = scrollTo.Body.GetILProcessor();
         scrollTo.Body.InitLocals = true;
@@ -245,7 +206,8 @@ static class ScrollPatch
         uiIl.Emit(OpCodes.Ldarg_1); uiIl.Emit(OpCodes.Ldarg_2);
         foreach (string property in new[] {"Width","Height"}) { uiIl.Emit(OpCodes.Ldloca, uiRect); uiIl.Emit(OpCodes.Call, RectangleMethod(rectangle,"get_"+property,ts.Int32)); }
         uiIl.Emit(OpCodes.Callvirt, scrollViewport);
-        uiIl.Emit(OpCodes.Call, Method(module.GetType("Flowgorithm.GUI/WindowFormUI"),"ContentUpdated",1)); uiIl.Emit(OpCodes.Ret);
+        uiIl.Emit(OpCodes.Call, main); uiIl.Emit(OpCodes.Ldfld, fastScroll);
+        uiIl.Emit(OpCodes.Call, present); uiIl.Emit(OpCodes.Ret);
         var position = Method(gui,"UpdateScreenPosition",2);
         position.Body = new MethodBody(position);
         var positionIl = position.Body.GetILProcessor();
@@ -253,6 +215,37 @@ static class ScrollPatch
         positionIl.Emit(OpCodes.Callvirt, scrollTo); positionIl.Emit(OpCodes.Ret);
 
         PatchWheel(module);
+    }
+
+    // A cached idle scroll changes the image and scrollbar positions alone.
+    // Avoid re-evaluating the toolbar, menus and other command states on
+    // every wheel event. A normal render and execution use the full event.
+    static MethodDefinition ScrollPresentation(ModuleDefinition module, TypeReference image)
+    {
+        var ts = module.TypeSystem;
+        var editor = module.GetType("Flowgorithm.EditorForm");
+        var windowUI = module.GetType("Flowgorithm.GUI/WindowFormUI");
+        var content = Method(editor,"ContentUpdated",1);
+        var picture = Field(editor,"picFlowchart");
+        var setImage = content.Body.Instructions.Select(instruction => instruction.Operand).OfType<MethodReference>()
+            .Single(reference => reference.Name == "set_Image");
+        var working = Method(editor,"setWorking",1);
+        var update = Method(editor,"updateScrollbars",0);
+        var scroll = NewMethod(editor,"DaisyScrollContentUpdated",ts.Void,image);
+        var il = scroll.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldc_I4_1); il.Emit(OpCodes.Call,working);
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldfld,picture); il.Emit(OpCodes.Ldarg_1); il.Emit(OpCodes.Callvirt,setImage);
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Call,update);
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldc_I4_0); il.Emit(OpCodes.Call,working); il.Emit(OpCodes.Ret);
+        var present = NewMethod(windowUI,"DaisyScrollContentUpdated",ts.Void,image,ts.Boolean);
+        il = present.Body.GetILProcessor();
+        var full = il.Create(OpCodes.Ldarg_0); var end = il.Create(OpCodes.Ret);
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Call,Method(windowUI,"get_IsOpen",0)); il.Emit(OpCodes.Brfalse,end);
+        il.Emit(OpCodes.Ldarg_2); il.Emit(OpCodes.Brfalse,full);
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldfld,Field(windowUI,"ViewScreen")); il.Emit(OpCodes.Castclass,editor);
+        il.Emit(OpCodes.Ldarg_1); il.Emit(OpCodes.Call,scroll); il.Emit(OpCodes.Ret);
+        il.Append(full); il.Emit(OpCodes.Ldarg_1); il.Emit(OpCodes.Call,Method(windowUI,"ContentUpdated",1)); il.Append(end);
+        return present;
     }
 
     static void PatchWheel(ModuleDefinition module)

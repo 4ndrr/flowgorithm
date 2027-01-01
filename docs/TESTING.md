@@ -129,6 +129,24 @@ python3 -B scroll_test.py 1000 10000 50000 100000 --output dist/scroll-tests
 python3 -B scroll_test.py 10000 --mixed --output dist/scroll-tests
 ```
 
+## Build 12 scrolling benchmarks
+
+The same 25-movement, 1001 × 801 pixel viewport benchmark compares the updated interval index against Build 11 on the M1. The first movement after layout includes building the index and can take longer. These measurements exclude the macOS window presentation overhead.
+
+| Increment assignments | Build 11 median | Build 12 median | Build 12 p95 | Build 12 maximum |
+|---|---:|---:|---:|---:|
+| 1,000 | 1 ms | 1 ms | 2 ms | 6 ms |
+| 10,000 | 10 ms | 1 ms | 2 ms | 16 ms |
+| 50,000 | 56 ms | 3 ms | 5 ms | 63 ms |
+| 100,000 | 171 ms | 6 ms | 18 ms | 146 ms |
+| 10,000 with conditionals | 12 ms | 1 ms | 2 ms | 12 ms |
+
+All 35 corresponding viewport PNGs matched Build 11 byte for byte, including the comparison after forced refresh. Hit-testing results matched at every tested chart size. A separate index test matched 500 randomized queries against exhaustive scans. The 100,000-assignment run overlapped compilation, which may have increased its timings. Peak footprint in that run was approximately 1.8 GiB.
+
+A repeat using the final build and the extended execution auto-scroll checks passed all five chart cases. The final 50,000- and 100,000-assignment median viewport render times were 3 ms and 5 ms, with p95 times of 7 ms and 10 ms and maxima of 91 ms and 130 ms. All 35 viewport PNGs still matched Build 11. Native graphics and stock icon tests, cache invalidation and cache self-tests, FPRG roundtrip and execution, 1×/2× FPRG regressions and the 10,000-assignment PNG export passed. The exported PNG was byte-identical to Build 10.
+
+An instrumented real editor test on a 2520 × 1858 pixel Retina window submitted 180 synthetic wheel increments over approximately 3 seconds. On the 50,000-assignment chart, the interval index alone produced 22.5 changed window-surface presentations per second, skipping idle command-state refreshes increased this to 31.5, and IOSurface presentation increased it to 42.3, with a median interval of 16.2 ms. The captured window before and after the synthetic scrolling displayed the expected flowchart and controls. This counts changed submitted surfaces and does not measure the display's physical refresh or a manually operated trackpad. Occasional longer intervals remain, and a steady 60 FPS has not been established.
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |

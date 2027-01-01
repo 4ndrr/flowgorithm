@@ -37,6 +37,8 @@ def run(engine, output, count, mixed, timeout):
     if (root / 'before-refresh.png').exists():
         assert (root / 'before-refresh.png').read_bytes() == (root / 'after-refresh.png').read_bytes(), 'fast scroll differs from redraw'
         assert 'Hit test identical\nTrue' in log, log
+    if 'Execution auto-scroll returned near start' in log:
+        assert 'Execution auto-scroll returned near start\nTrue' in log, log
     memory = re.search(r'(\d+)\s+peak memory footprint', log)
     print(f'PASS {root.name}: median {statistics.median(frames)} ms, '
           f'p95 {sorted(frames)[23]} ms, max {max(frames)} ms, '\

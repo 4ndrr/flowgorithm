@@ -2,6 +2,12 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 12
+
+- Indexed absolute drawing bounds for large chart containers, preserving drawing order and updating only visible chart elements while scrolling.
+- Avoided redundant toolbar and menu refreshes during cached idle scrolling and transferred opaque window snapshots directly to Core Animation using IOSurface.
+- Measured a 50,000-assignment median viewport render of 3 ms, down from 56 ms in Build 11. The 100,000-assignment case reached 6 ms. All 35 comparison PNGs matched Build 11 byte for byte.
+
 ## Build 11
 
 - Reused the existing flowchart layout during scrolling, translating viewport coordinates and skipping off-screen nested drawing surfaces.
