@@ -18,6 +18,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 - Create, edit, run and save flowcharts in the original Flowgorithm editor
 - Open `.fprg` files by double-clicking them in Finder
 - Sharp text and charts on Retina displays
+- Responsive vertical and horizontal scrolling with proportional trackpad input
 - Native macOS Open and Save dialogs
 - Switchable native macOS menu bar with the original in-window layout available
 - Handles very large charts and exports them as lossless PNG images (see [Performance](#performance))
@@ -27,10 +28,11 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
-- **Build 10 (latest): much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
+- **Build 11 (latest): faster scrolling.** In tests, the median viewport render for 50,000 blocks dropped from 3.08 seconds to 56 milliseconds. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
+- **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
 - **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
 
-Build 10 includes everything from build 9. See the [changelog](CHANGELOG.md) for older builds.
+Build 11 includes everything from builds 9 and 10. See the [changelog](CHANGELOG.md) for older builds.
 
 ## Install
 
@@ -112,7 +114,16 @@ Measured on a Mac M1 with 8 GB RAM. A block is one simple assignment in the flow
 | 20,000 | 1× | not tested | 8.25 s |
 | 30,000 | 1× | not tested | 15.28 s |
 
-All listed build 9 chart tests and build 10 exports gave the correct program output. Images that could be compared with the previous build were identical. See [Testing and performance](docs/TESTING.md) for the full results and method.
+**Scrolling:** median render time over 25 viewport movements.
+
+| Blocks | Build 10 | Build 11 |
+|---|---:|---:|
+| 1,000 | 39 ms | 1 ms |
+| 10,000 | 506 ms | 10 ms |
+| 50,000 | 3,082 ms | 56 ms |
+| 100,000 | not tested | 171 ms |
+
+All listed build 9 chart tests and build 10 exports gave the correct program output. The build 11 scroll tests also verified the rendered views and hit testing. Images that could be compared with the previous build were identical. See [Testing and performance](docs/TESTING.md) for the full results and method.
 
 ## Known limitations
 
