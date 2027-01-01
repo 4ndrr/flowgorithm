@@ -20,7 +20,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 - Sharp text and charts on Retina displays
 - Native macOS Open and Save dialogs
 - Switchable native macOS menu bar with the original in-window layout available
-- Handles large charts, tested with 3,000 blocks
+- Large charts: regression-tested with up to 100,000 increment assignments, including save, execution and viewport rendering
 - Responsive pause, resume and stop controls during full-speed execution
 - Native macOS print preview and PDF export, including multiple functions
 - Improved Command-key shortcuts and keyboard layout handling
@@ -81,7 +81,7 @@ Text fields support Command-A, C, X and V.
 
 - Physical printer output and some advanced debugging and code-generation options have not been tested.
 - Moving the window between Retina and non-Retina displays is untested. Restart the app to update the scale.
-- A single complex operation or a program producing very large amounts of output may still take time.
+- A single complex operation or a program producing very large amounts of output may still take time. Full PNG exports of very large charts can be particularly slow and memory-intensive.
 - Some icons look softer than the text, or differ slightly from Windows.
 - Keyboard shortcuts and accessibility can differ from regular Mac apps.
 

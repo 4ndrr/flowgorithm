@@ -59,6 +59,34 @@ The 3,000-assignment workload used approximately **26% less peak memory** with a
 
 Reproduce the engine comparison with `python3 -B performance_test.py /path/to/build4/engine/Test engine/Test` after building both versions' instrumented engines with `engine.sh`.
 
+## Build 9 extreme chart stress tests
+
+Synthetic compact FPRG files without a final newline were tested on the same M1 with 8 GB RAM at forced 2× DPI. The separate ARM64 engine uses Flowgorithm's initialized chart styles, original open/save/execute methods and the editor's viewport-rendering methods. Each linear case opens the file, saves it, reopens it, executes the chart to completion, checks the exact statement structure and output, renders the top, middle and bottom in 1001 × 801 pixel viewports, then returns to the top and verifies identical PNG bytes. Times cover the entire sequence, including the test's file-dialog regressions. Peak physical footprint comes from macOS `/usr/bin/time -l`.
+
+| Increment assignments | Build 8 | GDI lookup optimization only | Build 9 | Build 9 peak footprint |
+|---|---:|---:|---:|---:|
+| 1,000 | 4.19 s | 2.53 s | 2.07 s | 69.9 MiB |
+| 10,000 | 25.77 s | 6.98 s | 4.99 s | 263.8 MiB |
+| 25,000 | 73.83 s | 25.88 s | 14.11 s | 584.9 MiB |
+| 50,000 | — | 94.75 s | 35.64 s | 990.5 MiB |
+| 100,000 | — | — | 96.15 s | 2,243.4 MiB |
+
+For cases up to 25,000, matching Build 8 and Build 9 viewport PNGs have identical SHA-256 hashes. Saved XML is byte-identical after excluding the normal changing creation/edit/save history attributes. This is also true at 50,000 when comparing the GDI-only intermediate and Build 9. Individual measurements vary with machine load and diagram complexity.
+
+The signed Build 9 application separately opened and displayed a real 50,000-increment document in the editor, with the Run toolbar enabled after about 22 seconds (sampled RSS 818 MiB). The 100,000-increment execution and viewport checks use the instrumented engine.
+
+A mixed case with 10,000 executed increments and about 1,000 conditionals (including alternate branches) passed in 6.69 seconds, with a 434.1 MiB peak footprint. The 100,000-increment chart had a total height of over 10.5 million pixels; all four bounded viewport images rendered and execution returned `100000`. Full 2× PNG exports of 500 and 1,000 increments passed (241 × 53,041 pixels in 10.88 seconds and 241 × 105,541 pixels in 43.01 seconds, respectively). The complete 5,000-increment PNG export was still drawing when the test was stopped after 59 seconds; profiling showed repeated full-bitmap copies in the device-context path. Large full-image exports remain limited by their pixel dimensions and memory demands.
+
+Reproduce the stress cases after `engine.sh`:
+
+```bash
+python3 -B stress_test.py 1000 10000 25000 50000 100000
+python3 -B stress_test.py 10000 --mixed
+python3 -B stress_test.py 500 1000 --export
+```
+
+The script preserves synthetic fixtures, PNGs and logs in `dist/stress/cases`, with a configurable timeout and sampled RSS guard. The icon, graphics, cache, sample engine, and 1×/2× large-file regressions also passed after both optimizations. NativeAOT used a new cache key for the changed managed assembly, and a second identical build reused the new object.
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |

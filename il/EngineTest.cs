@@ -25,10 +25,14 @@ static class EngineTest {
         il.Emit(OpCodes.Dup);il.Emit(OpCodes.Ldfld,field("Stm/OpenSaveResult","Success"));print(m.TypeSystem.Boolean);
         il.Emit(OpCodes.Ldfld,field("Stm/OpenSaveResult","ErrorText"));print(m.TypeSystem.String);
     }
-    void create(){il.Emit(OpCodes.Newobj,fn(P,".ctor"));il.Emit(OpCodes.Stloc,program);}
+    void create(){
+      il.Emit(OpCodes.Call,fn("Flowgorithm.Main","Setup"));
+      il.Emit(OpCodes.Call,fn("Flowgorithm.Main","get_Program"));
+      il.Emit(OpCodes.Stloc,program);
+    }
     create();file("Open","Somtest.fprg");file("Save","Roundtrip.fprg");
     create();file("Open","Roundtrip.fprg");
-    say("ExecuteStatement");il.Emit(OpCodes.Ldc_I4,10000);il.Emit(OpCodes.Stloc,n);
+    say("ExecuteStatement");il.Emit(OpCodes.Ldc_I4,1000000);il.Emit(OpCodes.Stloc,n);
     var loop=il.Create(OpCodes.Ldloc,program);
     var done=il.Create(OpCodes.Nop);
     il.Append(loop);il.Emit(OpCodes.Callvirt,fn(P,"ExecuteStatement"));
@@ -79,9 +83,45 @@ static class EngineTest {
     using var drawing=ModuleDefinition.ReadModule("obj/fixed/System.Drawing.Common.dll");
     var save=m.ImportReference(drawing.GetType("System.Drawing.Image").Methods.Single(x=>x.Name=="Save" && x.Parameters.Count==2 && x.Parameters[0].ParameterType.Name=="String" && x.Parameters[1].ParameterType.Name=="ImageFormat"));
     var png=m.ImportReference(drawing.GetType("System.Drawing.Imaging.ImageFormat").Methods.Single(x=>x.Name=="get_Png"));
+    var environment=new TypeReference("System","Environment",m,m.TypeSystem.CoreLibrary);
+    var getEnv=new MethodReference("GetEnvironmentVariable",m.TypeSystem.String,environment);
+    getEnv.Parameters.Add(new ParameterDefinition(m.TypeSystem.String));
+    var fullImage=il.Create(OpCodes.Nop);
+    var finish=il.Create(OpCodes.Nop);
+    il.Emit(OpCodes.Ldstr,"FLOW_STRESS_VIEWPORT");
+    il.Emit(OpCodes.Call,getEnv);
+    il.Emit(OpCodes.Brfalse,fullImage);
+    var height=new VariableDefinition(m.TypeSystem.Int32);
+    main.Body.Variables.Add(height);
+    const string page="Flowchart/Page";
+    foreach(var position in new[]{"top","middle","bottom","return"}){
+      say("Viewport "+position);
+      il.Emit(OpCodes.Ldloc,program);
+      il.Emit(OpCodes.Ldc_I4_0);
+      if(position=="middle" || position=="bottom"){
+        il.Emit(OpCodes.Ldloc,height);
+        il.Emit(OpCodes.Ldc_I4,800);
+        il.Emit(OpCodes.Sub);
+        if(position=="middle"){il.Emit(OpCodes.Ldc_I4_2);il.Emit(OpCodes.Div);}
+      } else il.Emit(OpCodes.Ldc_I4_0);
+      il.Emit(OpCodes.Ldc_I4,1000);
+      il.Emit(OpCodes.Ldc_I4,800);
+      il.Emit(OpCodes.Callvirt,fn(page,"SetWindow",4));il.Emit(OpCodes.Pop);
+      il.Emit(OpCodes.Ldloc,program);
+      il.Emit(OpCodes.Callvirt,fn(page,"get_Image"));
+      il.Emit(OpCodes.Ldstr,position+".png");il.Emit(OpCodes.Call,png);il.Emit(OpCodes.Callvirt,save);
+      if(position=="top"){
+        say("Chart height");
+        il.Emit(OpCodes.Ldloc,program);il.Emit(OpCodes.Callvirt,fn(page,"get_TotalHeight"));
+        il.Emit(OpCodes.Dup);il.Emit(OpCodes.Stloc,height);print(m.TypeSystem.Int32);
+      }
+    }
+    il.Emit(OpCodes.Br,finish);
+    il.Append(fullImage);
     il.Emit(OpCodes.Ldloc,program);
     il.Emit(OpCodes.Callvirt,fn("Flowchart/Page","Create"));
     il.Emit(OpCodes.Ldstr,"Somtest.png");il.Emit(OpCodes.Call,png);il.Emit(OpCodes.Callvirt,save);
+    il.Append(finish);
     if(main.ReturnType.Name!="Void")il.Emit(OpCodes.Ldc_I4_0);
     il.Emit(OpCodes.Ret);m.Write(output);
  }

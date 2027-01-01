@@ -2,6 +2,12 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 9
+
+- Reduced repeated native function lookups during chart text measurement.
+- Optimized FPRG serialization of large statement lists while retaining the existing XML format.
+- Added reproducible stress tests for opening, saving, reopening, executing and rendering extremely large charts, with isolated memory and time guards.
+
 ## Build 8
 
 - The macOS application is named **Flowgorithm**, including its app bundle, menus, Dock label and installer. Download filenames are now `Flowgorithm.dmg` and `Flowgorithm.zip`.

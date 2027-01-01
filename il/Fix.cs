@@ -30,6 +30,7 @@ static class Fix {
   redrawIL.InsertAfter(reads[0].Next,redrawIL.Create(OpCodes.Ldloc,buffer));
   reads[1].Previous.OpCode=OpCodes.Nop; reads[1].Previous.Operand=null;
   reads[1].OpCode=OpCodes.Ldloc; reads[1].Operand=buffer;
+  XmlSave.Apply(m);
   FinderOpen.Apply(m, path);
   NativeMenuPatch.Apply(m, path);
   ExecutionSlices.Apply(m);

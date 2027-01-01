@@ -141,10 +141,28 @@
 +void w64_argb_premultiplied(gdc *d, int x, int y, int w, int h, const uint32_t *px, const uint8_t *mask);
 --- a/kit/w64/gdip.m
 +++ b/kit/w64/gdip.m
-@@ -112 +112 @@
+@@ -49 +49,16 @@
+-static void *wfn(const char *dll, const char *nm) { void *w64_native_fn(const char *, const char *); return w64_native_fn(dll, nm); }
++/* All callers pass string literals for functions in the immutable native
++   export table. Keep their resolutions per thread to avoid a full table scan
++   for each GetDC/ReleaseDC during chart text measurement. */
++static void *wfn(const char *dll, const char *nm) {
++    void *w64_native_fn(const char *, const char *);
++    static _Thread_local struct { const char *dll, *name; void *fn; } cached[8];
++    for (int i = 0; i < 8; i++) {
++        if (cached[i].dll == dll && cached[i].name == nm) return cached[i].fn;
++        if (!cached[i].fn) {
++            void *fn = w64_native_fn(dll, nm);
++            if (fn) { cached[i].dll = dll; cached[i].name = nm; cached[i].fn = fn; }
++            return fn;
++        }
++    }
++    return w64_native_fn(dll, nm);
++}
+@@ -112 +127 @@
 -static gimg *img_new(int w, int h, uint32_t fmt) { if (w <= 0 || h <= 0 || (int64_t)w * h > (1LL << 28)) return 0; gimg *m = mk(sizeof *m, K_IMG); m->w = w; m->h = h; m->fmt = fmt; m->dpx = m->dpy = 96;
 +static gimg *img_new(int w, int h, uint32_t fmt) { if (w <= 0 || h <= 0 || (int64_t)w * h > (1LL << 28)) return 0; gimg *m = mk(sizeof *m, K_IMG); if (!m) return 0; m->w = w; m->h = h; m->fmt = fmt; m->dpx = m->dpy = 96;
-@@ -117,5 +117,29 @@
+@@ -117,5 +132,29 @@
 -static void img_free(gimg *m) { if (!m) return; m->kind = 0; free(m->px); free(m->delays); free(m->lbuf); if (m->src) CFRelease(m->src); free(m); }
 -/* the image as a CGImage; flip: rows reversed, for drawing it into a top-down (flipped) context as a tile */
 -static CGImageRef cgimg(gimg *m, int flip) { img_pull(m); size_t n = (size_t)m->w * m->h * 4; uint8_t *c = malloc(n);
@@ -179,12 +197,12 @@
 +static CGImageRef cgimg(gimg *m, int flip) {
 +    return cgimg_region(m, 0, 0, m->w, m->h, flip);
 +}
-@@ -162,2 +186,2 @@
+@@ -162,2 +201,2 @@
 -static CFDataRef read_file(const uint16_t *f) { char p[4096]; if (!host_path(f, p, sizeof p)) return 0;
 -    NSData *d = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:p]]; return d ? CFDataCreate(0, d.bytes, d.length) : 0; }
 +static CFDataRef read_file(const uint16_t *f) { @autoreleasepool { char p[4096]; if (!host_path(f, p, sizeof p)) return 0;
 +    NSData *d = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:p]]; return d ? CFDataCreate(0, d.bytes, d.length) : 0; } }
-@@ -273,0 +298,46 @@
+@@ -273,0 +313,46 @@
 +/* Most WinForms paint clips are intersections of pixel-aligned rectangles.
 +   Exact rectangles can be converted directly to HRGN bands without allocating
 +   a full-window coverage bitmap. Fractional and curved paths keep the general
@@ -231,7 +249,7 @@
 +    }
 +    return 0;
 +}
-@@ -277,0 +348,11 @@
+@@ -277,0 +363,11 @@
 +    CGRect rectangle;
 +    if (reg_integer_rect(r, &rectangle)) {
 +        CGRect clipped = CGRectIntersection(rectangle, CGRectMake(bx, by, bw, bh));
@@ -243,12 +261,12 @@
 +        }
 +        return c;
 +    }
-@@ -287 +368,3 @@
+@@ -287 +383,3 @@
 -    CGRect b = reg_box(r); if (r->t != 3 || CGRectIsNull(b) || CGRectEqualToRect(b, INF)) return b;
 +    CGRect b;
 +    if (reg_integer_rect(r, &b)) return b;
 +    b = reg_box(r); if (r->t != 3 || CGRectIsNull(b) || CGRectEqualToRect(b, INF)) return b;
-@@ -295 +378,12 @@
+@@ -295 +393,12 @@
 -    *n = 0; CGRect b = reg_bounds(r); if (CGRectIsNull(b)) return 0; if (CGRectEqualToRect(b, INF)) { int32_t *o = malloc(16); o[0] = -4194304; o[1] = -4194304; o[2] = 4194304; o[3] = 4194304; *n = 1; return o; }
 +    *n = 0;
 +    CGRect b;
@@ -262,11 +280,11 @@
 +        return rect;
 +    }
 +    b = reg_bounds(r); if (CGRectIsNull(b)) return 0; if (CGRectEqualToRect(b, INF)) { int32_t *o = malloc(16); o[0] = -4194304; o[1] = -4194304; o[2] = 4194304; o[3] = 4194304; *n = 1; return o; }
-@@ -309 +403,2 @@
+@@ -309 +418,2 @@
 -static float pagef(gg *g) { return unit_px(g->unit, 96) * g->scale; }
 +static float graphics_dpi(gg *g) { return g && g->img ? g->img->dpx : 96 * w64_ui_scale; }
 +static float pagef(gg *g) { return unit_px(g->unit, graphics_dpi(g)) * g->scale; }
-@@ -327 +422,7 @@
+@@ -327 +437,7 @@
 -    if (g->img) { img_pull(g->img); c = bgra(g->img->px, g->img->w, g->img->h); cw = g->img->w; ch = g->img->h; ox = 0; oy = 0; }
 +    if (g->img) {
 +        /* Drawing into an existing image needs only the intersected rows.
@@ -275,49 +293,49 @@
 +        c = bgra(g->img->px + (size_t)by * g->img->w, g->img->w, bh);
 +        cw = g->img->w; ch = bh; ox = 0; oy = by;
 +    }
-@@ -330,0 +432 @@
+@@ -330,0 +447 @@
 +    uint8_t *mask_storage=NULL;
-@@ -333,0 +436 @@
+@@ -333,0 +451 @@
 +        if ((g->clip && g->clip->t != 1 && !m) || (extra && extra->t != 1 && !e)) { free(m); free(e); CGContextRelease(c); free(buf); return; }
-@@ -337 +440 @@
+@@ -337 +455 @@
 -        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); free(m);
 +        CGContextClipToMask(c, raw, mi); CGImageRelease(mi); CGDataProviderRelease(pv); CGColorSpaceRelease(gs); mask_storage=m;
-@@ -346 +449 @@
+@@ -346 +464 @@
 -    CGContextRelease(c);
 +    CGContextRelease(c); free(mask_storage);
-@@ -348,2 +451 @@
+@@ -348,2 +466 @@
 -    for (size_t i = 0; i < (size_t)bw * bh; i++) buf[i] = unpm(buf[i]);
 -    w64_argb(g->dc, bx, by, bw, bh, buf, bw, bh, 0); free(buf);
 +    w64_argb_premultiplied(g->dc, bx, by, bw, bh, buf, NULL); free(buf);
-@@ -380,2 +482,4 @@
+@@ -380,2 +497,4 @@
 -    case 2: { if (!b->tex) break; CGContextSaveGState(c); CGContextConcatCTM(c, b->xf); CGImageRef im = cgimg(b->tex, 1);
 -        if (b->wrap == 4) { CGImageRef one = cgimg(b->tex, 0); CGContextTranslateCTM(c, 0, b->tex->h); CGContextScaleCTM(c, 1, -1); CGContextDrawImage(c, CGRectMake(0, 0, b->tex->w, b->tex->h), one); CGImageRelease(one); }
 +    case 2: { if (!b->tex) break;
 +        CGImageRef im = cgimg(b->tex, b->wrap != 4); if (!im) break;
 +        CGContextSaveGState(c); CGContextConcatCTM(c, b->xf);
 +        if (b->wrap == 4) { CGContextTranslateCTM(c, 0, b->tex->h); CGContextScaleCTM(c, 1, -1); CGContextDrawImage(c, CGRectMake(0, 0, b->tex->w, b->tex->h), im); }
-@@ -466 +570,2 @@
+@@ -466 +585,2 @@
 -    /* an image's Graphics: a memory DC over a copy of the pixels, written back by ReleaseDC */
 +    if (g->hdc) return ObjectBusy;
 +    /* Image-backed GDI uses premultiplied BGRA, preserving untouched alpha and antialiased GDI text. */
-@@ -468,2 +573,3 @@
+@@ -468,2 +588,3 @@
 -    if (!cc || !so) return NotImplemented; gimg *m = g->img; img_pull(m); gobj *b = w64_new_bitmap(m->w, m->h); if (!b || !b->bits) return OutOfMemory;
 -    for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v = unpm(m->px[(size_t)y * m->w + x]); memcpy(b->bits + (size_t)y * b->stride + 4 * x, &v, 4); }
 +    if (!cc || !so) return NotImplemented; gimg *m = g->img; if (!m) return InvalidParameter; img_pull(m); gobj *b = w64_new_bitmap(m->w, m->h); if (!b || !b->bits) return OutOfMemory;
 +    b->alpha_dc = !!(m->fmt & 0x40000);
 +    for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v = m->px[(size_t)y * m->w + x]; if (!b->alpha_dc) v = unpm(v); memcpy(b->bits + (size_t)y * b->stride + 4 * x, &v, 4); }
-@@ -473 +579 @@
+@@ -473 +594 @@
 -        for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v; memcpy(&v, b->bits + (size_t)y * b->stride + 4 * x, 4); m->px[(size_t)y * m->w + x] = v | 0xff000000u; }
 +        for (int y = 0; y < m->h; y++) for (int x = 0; x < m->w; x++) { uint32_t v; memcpy(&v, b->bits + (size_t)y * b->stride + 4 * x, 4); m->px[(size_t)y * m->w + x] = b->alpha_dc ? v : v | 0xff000000u; }
-@@ -487,2 +593,2 @@
+@@ -487,2 +608,2 @@
 -W64(gdiplus, GdipGetDpiX, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpx : 96; return Ok; }
 -W64(gdiplus, GdipGetDpiY, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpy : 96; return Ok; }
 +W64(gdiplus, GdipGetDpiX, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = graphics_dpi(g); return Ok; }
 +W64(gdiplus, GdipGetDpiY, int, gg *g, float *v) { CHK(g, K_G); OUT(v); *v = g->img ? g->img->dpy : 96 * w64_ui_scale; return Ok; }
-@@ -904 +1010 @@
+@@ -904 +1025 @@
 -W64(gdiplus, GdipCreateBitmapFromGraphics, int, int w, int h, gg *g, gimg **o) { int r = w_gdiplus_GdipCreateBitmapFromScan0(w, h, 0, FPA, 0, o); if (!r && g && g->kind == K_G && g->img) { (*o)->dpx = g->img->dpx; (*o)->dpy = g->img->dpy; } return r; }
 +W64(gdiplus, GdipCreateBitmapFromGraphics, int, int w, int h, gg *g, gimg **o) { int r = w_gdiplus_GdipCreateBitmapFromScan0(w, h, 0, FPA, 0, o); if (!r && g && g->kind == K_G) { (*o)->dpx = graphics_dpi(g); (*o)->dpy = g->img ? g->img->dpy : graphics_dpi(g); } return r; }
-@@ -925,2 +1031,5 @@
+@@ -925,2 +1046,5 @@
 -W64(gdiplus, GdipCreateHICONFromBitmap, int, gimg *m, gobj **o) { CHK(m, K_IMG); OUT(o); CGImageRef im = cgimg(m, 0); CFMutableDataRef d = CFDataCreateMutable(0, 0);
 -    CGImageDestinationRef ds = CGImageDestinationCreateWithData(d, CFSTR("public.png"), 1, 0); CGImageDestinationAddImage(ds, im, 0); CGImageDestinationFinalize(ds); CFRelease(ds); CGImageRelease(im);
 +W64(gdiplus, GdipCreateHICONFromBitmap, int, gimg *m, gobj **o) { CHK(m, K_IMG); OUT(o); CGImageRef im = cgimg(m, 0); if (!im) return OutOfMemory; CFMutableDataRef d = CFDataCreateMutable(0, 0);
@@ -325,21 +343,21 @@
 +    if (!ds) { if (d) CFRelease(d); CGImageRelease(im); return OutOfMemory; }
 +    CGImageDestinationAddImage(ds, im, 0); BOOL ok = CGImageDestinationFinalize(ds); CFRelease(ds); CGImageRelease(im);
 +    if (!ok) { CFRelease(d); return GenericError; }
-@@ -974 +1083,3 @@
+@@ -974 +1098,3 @@
 -    gimg *t = img_new(w, h, FPA); if (!t) return OutOfMemory; CGImageRef im = cgimg(m, 0); CGContextRef c = bgra(t->px, w, h); CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
 +    gimg *t = img_new(w, h, FPA); if (!t) return OutOfMemory; CGImageRef im = cgimg(m, 0); CGContextRef c = bgra(t->px, w, h);
 +    if (!im || !c) { if (im) CGImageRelease(im); if (c) CGContextRelease(c); img_free(t); return OutOfMemory; }
 +    CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
-@@ -1028 +1139,3 @@
+@@ -1028 +1154,3 @@
 -    CGImageRef im = cgimg(m, 0); if (ds) { CGImageDestinationAddImage(ds, im, opt); if (!CGImageDestinationFinalize(ds)) CFDataSetLength(d, 0); CFRelease(ds); } CGImageRelease(im); CFRelease(opt);
 +    CGImageRef im = cgimg(m, 0);
 +    if (ds) { if (im) { CGImageDestinationAddImage(ds, im, opt); if (!CGImageDestinationFinalize(ds)) CFDataSetLength(d, 0); } CFRelease(ds); }
 +    if (im) CGImageRelease(im); CFRelease(opt);
-@@ -1036 +1149,2 @@
+@@ -1036 +1164,2 @@
 -    BOOL ok = [[NSData dataWithBytes:CFDataGetBytePtr(d) length:CFDataGetLength(d)] writeToFile:[NSString stringWithUTF8String:p] atomically:YES]; CFRelease(d); return ok ? Ok : Win32Error; }
 +    BOOL ok; @autoreleasepool { ok = [(NSData *)d writeToFile:[NSString stringWithUTF8String:p] atomically:YES]; }
 +    CFRelease(d); return ok ? Ok : Win32Error; }
-@@ -1077 +1191,12 @@
+@@ -1077 +1206,12 @@
 -    CGImageRef all = cgimg(src, 0), im = CGImageCreateWithImageInRect(all, CGRectMake(X, Y, W, H)); CGImageRelease(all);
 +    /* WinForms PictureBox -> buffered memory DC. Copy the original pixels
 +       at 1:1, including the intersection with the graphics clip. */
@@ -353,31 +371,31 @@
 +    }
 +    CGImageRef im = cgimg_region(src, X, Y, W, H, 0);
 +    if (!im) { if (src != m) img_free(src); return OutOfMemory; }
-@@ -1105 +1230 @@
+@@ -1105 +1245 @@
 -static int family_exists(CFStringRef name) { CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)@{(id)kCTFontFamilyNameAttribute: (id)mac_family(name)});
 +static int family_exists(CFStringRef name) { @autoreleasepool { CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)@{(id)kCTFontFamilyNameAttribute: (id)mac_family(name)});
-@@ -1107 +1232 @@
+@@ -1107 +1247 @@
 -    CFStringRef got = CTFontDescriptorCopyAttribute(m, kCTFontFamilyNameAttribute); int ok = got && CFStringCompare(got, mac_family(name), kCFCompareCaseInsensitive) == 0; if (got) CFRelease(got); CFRelease(m); return ok; }
 +    CFStringRef got = CTFontDescriptorCopyAttribute(m, kCTFontFamilyNameAttribute); int ok = got && CFStringCompare(got, mac_family(name), kCFCompareCaseInsensitive) == 0; if (got) CFRelease(got); CFRelease(m); return ok; } }
-@@ -1109 +1234 @@
+@@ -1109 +1249 @@
 -static CTFontRef ctfont(CFStringRef fam, int style, CGFloat size) {
 +static CTFontRef ctfont(CFStringRef fam, int style, CGFloat size) { @autoreleasepool {
-@@ -1112 +1237 @@
+@@ -1112 +1252 @@
 -    CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)a); CTFontRef f = CTFontCreateWithFontDescriptor(d, size > 0 ? size : 12, 0); CFRelease(d); return f; }
 +    CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((CFDictionaryRef)a); CTFontRef f = CTFontCreateWithFontDescriptor(d, size > 0 ? size : 12, 0); CFRelease(d); return f; } }
-@@ -1154 +1279 @@
+@@ -1154 +1294 @@
 -W64(gdiplus, GdipGetFontHeight, int, gfont *f, gg *g, float *h) { CHK(f, K_FONT); OUT(h); float px = line_px(f, 96); *h = g && g->kind == K_G ? px / pagef(g) : px; return Ok; }
 +W64(gdiplus, GdipGetFontHeight, int, gfont *f, gg *g, float *h) { CHK(f, K_FONT); OUT(h); float px = line_px(f, graphics_dpi(g)); *h = g && g->kind == K_G ? px / pagef(g) : px; return Ok; }
-@@ -1168 +1293 @@
+@@ -1168 +1308 @@
 -W64(gdiplus, GdipGetLogFontW, int, gfont *f, gg *g, uint8_t *lf) { CHK(f, K_FONT); OUT(lf); memset(lf, 0, 92); float dpi = g && g->kind == K_G && g->img ? g->img->dpy : 96;
 +W64(gdiplus, GdipGetLogFontW, int, gfont *f, gg *g, uint8_t *lf) { CHK(f, K_FONT); OUT(lf); memset(lf, 0, 92); float dpi = graphics_dpi(g);
-@@ -1198 +1323 @@
+@@ -1198 +1338 @@
 -static void lay(layout_t *L, const uint16_t *s, int n, gfont *f, gg *g, RF box, gsf *sf) {
 +static void lay(layout_t *L, const uint16_t *s, int n, gfont *f, gg *g, RF box, gsf *sf) { @autoreleasepool {
-@@ -1204 +1329 @@
+@@ -1204 +1344 @@
 -    L->em = em_px(f, 96) / (g ? pagef(g) : 1); L->font = ctfont(f->fam->name, f->style, L->em);
 +    L->em = em_px(f, graphics_dpi(g)) / (g ? pagef(g) : 1); L->font = ctfont(f->fam->name, f->style, L->em);
-@@ -1236 +1361 @@
+@@ -1236 +1376 @@
 -}
 +} }
 --- a/kit/w64/managed.c
