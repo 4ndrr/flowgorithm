@@ -5,7 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/4ndrr/flowgorithm?label=release)](https://github.com/4ndrr/flowgorithm/releases/latest)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-blue)
-[![macOS compatibility tests](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml/badge.svg)](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml)
+[![macOS compatibility tests](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml/badge.svg?event=release)](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml?query=event%3Arelease)
 
 Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. It is made for Windows. This project packages it as a standalone Mac app, compiled to native ARM64 code with [DAISY](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT.
 
@@ -95,7 +95,7 @@ Text fields support Command-A, C, X and V.
 
 ## Compatibility tests
 
-[GitHub Actions](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) automatically tests every release on Apple Silicon. The badge at the top of this page shows the current status. Build 14 [passed on all three Apple Silicon runners](https://github.com/4ndrr/flowgorithm/actions/runs/53303570398).
+[GitHub Actions](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) automatically tests every release on Apple Silicon. The badge at the top of this page shows the result for the latest tested release. Build 14 [passed on all three Apple Silicon runners](https://github.com/4ndrr/flowgorithm/actions/runs/53303570398).
 
 | Tested automatically | Still needs testing by hand |
 |---|---|
