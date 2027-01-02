@@ -181,6 +181,10 @@ python3 -B load_test.py 10000 --mixed --output dist/load-tests
 python3 -B load_test.py 10000 50000 --unique --output dist/load-tests
 ```
 
+## Build 14 trackpad checks
+
+A separate real-editor QA executable sent the private two-axis scroll and magnification messages to the normal editor handler, followed by its zoom-out and zoom-in shortcut commands. All four stages completed and produced three distinct chart views; zooming out and back in returned to the same chart-view checksum. The release executable also passed the ordinary Finder document launch test. These are synthetic gesture messages; physical pinch behavior and sustained 60 FPS require further testing.
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |

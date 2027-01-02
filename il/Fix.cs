@@ -33,6 +33,7 @@ static class Fix {
   LoadMemoryPatch.Apply(m, path);
   XmlSave.Apply(m);
   ScrollPatch.Apply(m);
+  TrackpadPatch.Apply(m, path);
   FinderOpen.Apply(m, path);
   NativeMenuPatch.Apply(m, path);
   ExecutionSlices.Apply(m);

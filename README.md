@@ -29,13 +29,15 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
-- **Build 13 (latest): faster loading and lower memory use.** Large charts open much quicker and use roughly half the memory. The app reuses fonts and text measurements instead of creating them again for every block. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.13)
+- **Build 14: trackpad navigation.** Precise two-axis scroll handling, native pinch-to-zoom steps with a chart anchor, and Command–`-` / Command–`)` zoom shortcuts. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.14)
+
+- **Build 13: faster loading and lower memory use.** Large charts open much quicker and use roughly half the memory. The app reuses fonts and text measurements instead of creating them again for every block. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.13)
 - **Build 12: smoother scrolling in very large charts.** The app now only processes the part of the chart you can see, and updates the window faster on Retina displays. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
 - **Build 11: much faster scrolling.** The app no longer recalculates the whole chart at every scroll step. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
 - **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
 - **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
 
-Build 13 includes everything from builds 9, 10, 11 and 12. See the [changelog](CHANGELOG.md) for older builds.
+Build 14 includes everything from builds 9 through 13. See the [changelog](CHANGELOG.md) for older builds.
 
 ## Install
 

@@ -8,6 +8,7 @@ export FLOW_FIX="$PWD/il/bin/Debug/net7.0/il.dll"
 export FLOW_MENU_SOURCE="$PWD/native-menu/NativeMenus.cs"
 export FLOW_VIEWPORT_SOURCE="$PWD/native-menu/ViewportIndex.cs"
 export FLOW_MEASURE_SOURCE="$PWD/native-menu/ChartMeasurements.cs"
+export FLOW_TRACKPAD_SOURCE="$PWD/native-menu/TrackpadInput.cs"
 sdk_version=$(dotnet --version)
 sdk_folder=$(dotnet --list-sdks | awk -v version="$sdk_version" '$1 == version {sub(/^.*\[/, ""); sub(/\]$/, ""); print; exit}')
 export FLOW_MENU_CSC="$sdk_folder/$sdk_version/Roslyn/bincore/csc.dll"

@@ -2,6 +2,12 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 14
+
+- Precise trackpad scrolling applies both axes in one viewport update and combines adjacent queued pixel deltas.
+- Native macOS pinch gestures accumulate magnification into bounded zoom steps, using the existing high-resolution chart renderer and preserving the approximate chart position beneath the pointer.
+- Added Command–`-` to zoom in and Command–`)` to zoom out in the editor, matching the requested keyboard layout.
+
 ## Build 13
 
 - Reused the default canvas font and a per-thread measurement surface; individual drawing canvases allocate private graphics contexts when they actually render.
