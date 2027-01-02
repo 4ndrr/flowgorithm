@@ -192,7 +192,7 @@ The smaller bundle retains its native ARM64 architecture, signed resources and n
 
 ## GitHub Actions compatibility tests
 
-The [macOS ARM64 compatibility workflow](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) runs on pushes to `main`, pull requests and new published releases. It can also be started manually for a particular release. The free Apple Silicon runner matrix is `macos-15`, `macos-26`, and `xcode-27`. Each job records the actual macOS version and architecture. The macOS 13 and 14 runner images have been retired.
+The [macOS ARM64 compatibility workflow](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) runs on pushes to `main`, pull requests and new published releases. Pushes and pull requests that only change `README.md`, `CHANGELOG.md` or files in `docs/` are skipped. It can also be started manually for a particular release. The free Apple Silicon runner matrix is `macos-15`, `macos-26`, and `xcode-27`. Each job records the actual macOS version and architecture. The macOS 13 and 14 runner images have been retired.
 
 Each runner downloads and checks the published DMG and ZIP, verifies their SHA-256 checksums, code signatures, ARM64 architecture, document association and matching executable, and launches the actual app. The launch test opens a small `.fprg` via Launch Services and then a much larger chart with a Unicode filename in the same running editor; it checks the actual GDI window pixels using DAISY's snapshot diagnostic. The same test also runs against a fresh source build using the pinned DAISY kit and .NET SDK.
 
