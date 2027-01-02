@@ -31,6 +31,7 @@ static class EngineTest {
       il.Emit(OpCodes.Stloc,program);
     }
     create();file("Open","Somtest.fprg");
+    FeatureBench.Emit(m, main, program, say, print);
     ScrollBench.Emit(m, main, program, say, print);
     file("Save","Roundtrip.fprg");
     create();file("Open","Roundtrip.fprg");
