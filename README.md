@@ -29,7 +29,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
-- **Build 13 (latest): faster loading and lower memory use.** A 50,000-block chart opened in the real editor in about 25.5 seconds, down from 40.5 seconds, with 45% lower peak RSS. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.13)
+- **Build 13 (latest): faster loading and lower memory use.** Large charts open much quicker and use roughly half the memory. The app reuses fonts and text measurements instead of creating them again for every block. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.13)
 - **Build 12: smoother scrolling in very large charts.** The app now only processes the part of the chart you can see, and updates the window faster on Retina displays. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
 - **Build 11: much faster scrolling.** The app no longer recalculates the whole chart at every scroll step. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
 - **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
@@ -85,31 +85,60 @@ Text fields support Command-A, C, X and V.
 
 | | |
 |---|---|
-| **Mac** | Apple Silicon. Tested on an M1 with 8 GB RAM only; Intel Macs are not supported |
-| **macOS** | Built for macOS 13 or later. Locally tested on macOS 27.3; see [automated macOS compatibility tests](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) |
+| **Mac** | Apple Silicon. Tested by hand on an M1 with 8 GB RAM only; Intel Macs are not supported |
+| **macOS** | Built for macOS 13 or later. Tested by hand on macOS 27.3, and [automatically](#compatibility-tests) on macOS 15, 26 and 27. macOS 13 and 14 are untested |
 | **Disk space** | About 77 MB |
+
+## Compatibility tests
+
+[GitHub Actions](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) automatically tests every release on Apple Silicon. The badge at the top of this page shows the current status. Build 13 [passed](https://github.com/4ndrr/flowgorithm/actions/runs/53242210525) on macOS 15.8.3, 26.7.3 and 27.0.1.
+
+| Tested automatically | Still needs testing by hand |
+|---|---|
+| Checking the DMG and ZIP, starting the app and opening `.fprg` files | How scrolling feels on a physical trackpad |
+| Saving and running charts, including functions, arrays and loops | M2, M3 and newer Macs |
+| Step, pause, resume and stop | Moving between different displays |
+| Scrolling, PNG export and generated Python code | Printing on a physical printer |
+
+The automated tests run on virtual Macs. They show that the app works on those macOS versions, but they do not replace tests on real hardware.
 
 ## Performance
 
 Recent builds are much faster with large charts. These are the main results on a Mac M1 with 8 GB RAM. A block is one simple assignment in the flowchart.
 
+**Engine tests.** These use a separate test version of the same engine, without the editor window, so the times are shorter than in the app.
+
 | Test | Before | After |
 |---|---:|---:|
-| Document open, 100,000 blocks | 11.85 s (build 12) | **4.63 s** (build 13) |
-| Peak memory, open and first viewport, 100,000 blocks | 1,667.8 MiB (build 12) | **658.8 MiB** (build 13) |
+| Open a chart, 50,000 blocks | 5.96 s (build 12) | **2.02 s** (build 13) |
+| Open a chart, 100,000 blocks | 11.85 s (build 12) | **4.63 s** (build 13) |
+| Peak memory to open and first show a chart, 100,000 blocks | 1,667.8 MiB (build 12) | **658.8 MiB** (build 13) |
 | Median render time per scroll step, 50,000 blocks | 3,082 ms (build 10) | **3 ms** (build 12) |
 | Test run with full PNG export, 1,000 blocks | 43.01 s (build 9) | **3.14 s** (build 10) |
 | Test run with a large chart, 25,000 blocks | 73.83 s (build 8) | **14.11 s** (build 9) |
 
-These results come from automated tests that use a separate test version of the same engine, not the editor window. The render time does not include showing the image on screen.
+**Real editor tests.** These use the actual app window on a Retina display, with 50,000 blocks.
 
-Tests in the real editor, also with 50,000 blocks:
+| Test | Build 12 | Build 13 |
+|---|---:|---:|
+| Start the app and show the chart | 21.45 s | **13.84 s** |
+| Start the app until the editor is ready to use | 40.51 s | **25.53 s** |
+| Peak memory (RSS) | 1,249.2 MiB | **687.8 MiB** |
 
-- **Launch and render the chart until the editor settled** took 25.5 seconds (build 13), down from 40.5 seconds (build 12). Peak RSS was 688 MiB, down from 1,249 MiB.
-- **Scrolling** sent about 42 updated images per second to the window, using simulated wheel input on a Retina display (build 12). A steady 60 per second has not been reached in tests.
+While scrolling, build 12 sent about 42 updated images per second to the window, using simulated wheel input. A steady 60 per second has not been reached in tests.
 
 <details>
 <summary>All benchmark results</summary>
+
+**Opening charts (build 13):** time to open the file, without showing it. Peak memory includes showing the first part of the chart.
+
+| Blocks | Open, build 12 | Open, build 13 | Memory, build 12 | Memory, build 13 |
+|---|---:|---:|---:|---:|
+| 1,000 | 93 ms | 36 ms | 52.9 MiB | 41.4 MiB |
+| 10,000 | 982 ms | 359 ms | 219.5 MiB | 116.7 MiB |
+| 50,000 | 5,959 ms | 2,023 ms | 868.8 MiB | 411.8 MiB |
+| 100,000 | 11,851 ms | 4,632 ms | 1,667.8 MiB | 658.8 MiB |
+| 50,000, all different | 6,940 ms | 3,462 ms | 895.8 MiB | 419.0 MiB |
 
 **Scrolling (builds 11 and 12):** median time to render the visible part of the chart, over 25 scroll steps. Opening, running, exporting and showing the image on screen are not included. Single steps can take longer, especially the first one after opening a chart.
 
@@ -132,7 +161,7 @@ Tests in the real editor, also with 50,000 blocks:
 | 20,000 | 1× | not tested | 8.25 s |
 | 30,000 | 1× | not tested | 15.28 s |
 
-**Large charts (build 9):** total time to open, save, reopen, run and draw four views of the chart.
+**Large charts (build 9):** total time to open, save, reopen, run and draw four views of the chart. In build 13, the same test with 100,000 blocks took 72.28 s with a peak of 553.1 MiB.
 
 | Blocks | Build 8 | Build 9 | Peak memory (build 9) |
 |---|---:|---:|---:|
@@ -141,7 +170,7 @@ Tests in the real editor, also with 50,000 blocks:
 | 50,000 | not tested | 35.64 s | 990.5 MiB |
 | 100,000 | not tested | 96.15 s | 2.19 GiB |
 
-All listed build 9 and build 10 tests gave the correct program output. In builds 9 to 12, images that could be compared with the previous build were identical, including all 35 scrolling images in build 12. Clicking on blocks after scrolling also gave the correct results in tests.
+All listed build 9 and build 10 tests gave the correct program output. In builds 9 to 13, images that could be compared with the previous build were identical, including all 35 scrolling images in build 12. Clicking on blocks after scrolling also gave the correct results in tests.
 
 </details>
 
