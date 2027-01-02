@@ -104,7 +104,7 @@ Text fields support Command-A, C, X and V.
 
 | Release | macOS 15 | macOS 26 | macOS 27 |
 |---|---|---|---|
-| [Build 15](https://github.com/4ndrr/flowgorithm/actions/runs/53306718505) | Passed | Waiting for a test Mac | Passed |
+| [Build 15](https://github.com/4ndrr/flowgorithm/actions/runs/53306718505) | Passed | Passed | Passed |
 | [Build 14](https://github.com/4ndrr/flowgorithm/actions/runs/53303570398) | Passed | Passed | Passed |
 | [Build 13](https://github.com/4ndrr/flowgorithm/actions/runs/53242210525) | Passed | Passed | Passed |
 
