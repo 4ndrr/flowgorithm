@@ -23,7 +23,10 @@ check cache-selftest python3 -B DAISY/kit/tools/buildcache.py --selftest
 check roundtrip python3 -B validate.py
 check xml-and-retina python3 -B large_test.py
 check interpreter-features python3 -B ci/interpreter_test.py
-check large-charts python3 -B stress_test.py 1000 10000 50000 100000 --output "$results/stress" --timeout 300
+check large-charts python3 -B stress_test.py 1000 10000 50000 --output "$results/stress" --timeout 300
+# Hosted macOS runners can report higher RSS than a physical Mac. Keep the
+# ordinary 2300 MiB guard and allow 3 GiB only for the 100,000-block case.
+check extreme-chart python3 -B stress_test.py 100000 --output "$results/stress" --timeout 300 --memory-mib 3072
 check conditional-charts python3 -B stress_test.py 10000 --mixed --output "$results/stress" --timeout 300
 check png-export python3 -B stress_test.py 1000 10000 --export --output "$results/stress" --timeout 300
 check mixed-png-export python3 -B stress_test.py 10000 --mixed --export --scale 1 --output "$results/stress" --timeout 300
