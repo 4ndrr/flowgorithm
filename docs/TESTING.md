@@ -156,6 +156,16 @@ An instrumented real editor test on a 2520 × 1858 pixel Retina window submitted
 
 The smaller bundle retains its native ARM64 architecture, signed resources and normal functionality.
 
+## GitHub Actions compatibility tests
+
+The [macOS ARM64 compatibility workflow](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) runs on pushes to `main`, pull requests and new published releases. It can also be started manually for a particular release. The free Apple Silicon runner matrix is `macos-15`, `macos-26`, and `xcode-27`. Each job records the actual macOS version and architecture. The macOS 13 and 14 runner images have been retired.
+
+Each runner downloads and checks the published DMG and ZIP, verifies their SHA-256 checksums, code signatures, ARM64 architecture, document association and matching executable, and launches the actual app. The launch test opens a small `.fprg` via Launch Services and then a much larger chart with a Unicode filename in the same running editor; it checks the actual GDI window pixels using DAISY's snapshot diagnostic. The same test also runs against a fresh source build using the pinned DAISY kit and .NET SDK.
+
+The independent test engine exercises icons, clipping, alpha blending, Retina DPI, cache invalidation, XML open/save/reopen, execution and outputs, conditional charts, PNG exports at 1× and 2×, scrolling and execution auto-scroll up to 100,000 assignments. Logs, viewport PNGs and diagnostic window snapshots are uploaded for each OS, including on failure. Each matrix job tests independently.
+
+The hosted OS tests use virtualized Apple Silicon hardware and validate compatibility and correctness. Manual tests are still required for physical trackpad feel, monitor transitions, attached printers and interactive UI features outside the automated suite. The workflow does not modify Gatekeeper or SIP. A passing run records test results only for the actual runner versions used.
+
 ## Automated tests
 
 Run after preparing the isolated copy:

@@ -5,6 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/4ndrr/flowgorithm?label=release)](https://github.com/4ndrr/flowgorithm/releases/latest)
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-blue)
+[![macOS compatibility tests](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml/badge.svg)](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml)
 
 Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. It is made for Windows. This project packages it as a standalone Mac app, compiled to native ARM64 code with [DAISY](https://github.com/nullmoth/daisy/releases/tag/v1.3) and .NET NativeAOT.
 
