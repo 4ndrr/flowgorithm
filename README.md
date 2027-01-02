@@ -29,12 +29,13 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
-- **Build 12 (latest): smoother scrolling in very large charts.** The app now only processes the part of the chart you can see, and updates the window faster on Retina displays. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
+- **Build 13 (latest): faster loading and lower memory use.** A 50,000-block chart opened in the real editor in about 25.5 seconds, down from 40.5 seconds, with 45% lower peak RSS. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.13)
+- **Build 12: smoother scrolling in very large charts.** The app now only processes the part of the chart you can see, and updates the window faster on Retina displays. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.12)
 - **Build 11: much faster scrolling.** The app no longer recalculates the whole chart at every scroll step. Scrolling also follows the size of your trackpad or wheel movement, in both directions. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.11)
 - **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
 - **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
 
-Build 12 includes everything from builds 9, 10 and 11. See the [changelog](CHANGELOG.md) for older builds.
+Build 13 includes everything from builds 9, 10, 11 and 12. See the [changelog](CHANGELOG.md) for older builds.
 
 ## Install
 
@@ -85,7 +86,7 @@ Text fields support Command-A, C, X and V.
 | | |
 |---|---|
 | **Mac** | Apple Silicon. Tested on an M1 with 8 GB RAM only; Intel Macs are not supported |
-| **macOS** | Built for macOS 13 or later. Tested on macOS 27.3 only |
+| **macOS** | Built for macOS 13 or later. Locally tested on macOS 27.3; see [automated macOS compatibility tests](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) |
 | **Disk space** | About 77 MB |
 
 ## Performance
@@ -94,6 +95,8 @@ Recent builds are much faster with large charts. These are the main results on a
 
 | Test | Before | After |
 |---|---:|---:|
+| Document open, 100,000 blocks | 11.85 s (build 12) | **4.63 s** (build 13) |
+| Peak memory, open and first viewport, 100,000 blocks | 1,667.8 MiB (build 12) | **658.8 MiB** (build 13) |
 | Median render time per scroll step, 50,000 blocks | 3,082 ms (build 10) | **3 ms** (build 12) |
 | Test run with full PNG export, 1,000 blocks | 43.01 s (build 9) | **3.14 s** (build 10) |
 | Test run with a large chart, 25,000 blocks | 73.83 s (build 8) | **14.11 s** (build 9) |
@@ -102,7 +105,7 @@ These results come from automated tests that use a separate test version of the 
 
 Tests in the real editor, also with 50,000 blocks:
 
-- **Opening the chart** took about 22 seconds (build 9).
+- **Launch and render the chart until the editor settled** took 25.5 seconds (build 13), down from 40.5 seconds (build 12). Peak RSS was 688 MiB, down from 1,249 MiB.
 - **Scrolling** sent about 42 updated images per second to the window, using simulated wheel input on a Retina display (build 12). A steady 60 per second has not been reached in tests.
 
 <details>

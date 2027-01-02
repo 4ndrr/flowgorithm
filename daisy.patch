@@ -32,7 +32,7 @@
 +        subprocess.run(['dotnet', 'exec', os.environ['FLOW_MENU_CSC'], '-nologo', '-nostdlib+',
 +                        '-target:library', '-optimize+', '-deterministic+', '-out:' + menu_dll]
 +                       + ['-r:' + paths[name + '.dll'] for name in menu_refs]
-+                       + [os.environ['FLOW_MENU_SOURCE']] + ([os.environ['FLOW_VIEWPORT_SOURCE']] if os.environ.get('FLOW_VIEWPORT_SOURCE') else []), check=True)
++                       + [os.environ['FLOW_MENU_SOURCE']] + [os.environ[name] for name in ('FLOW_VIEWPORT_SOURCE', 'FLOW_MEASURE_SOURCE') if os.environ.get(name)], check=True)
 +        mine.append(menu_dll)
 @@ -771,0 +790,3 @@
 +        subprocess.run(["dotnet", os.environ["FLOW_FIX"], fwork+"/System.Windows.Forms.dll", "--fix"], check=True)

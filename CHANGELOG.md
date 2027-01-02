@@ -2,6 +2,13 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 13
+
+- Reused the default canvas font and a per-thread measurement surface; individual drawing canvases allocate private graphics contexts when they actually render.
+- Added bounded text-measurement caches for the editor's canvas and label measurement modes, keyed by font and cleared on font changes.
+- For a 100,000-assignment benchmark, document open time dropped from 11.85 to 4.63 seconds and peak memory during opening and initial viewport rendering fell from 1,668 to 659 MiB.
+- Verified repeated, mixed and unique-expression charts with identical viewport PNGs. The 50,000-assignment real-editor launch settled in 25.5 seconds, compared with 40.5 seconds in Build 12, using 45% less peak RSS.
+
 ## Build 12
 
 - Indexed absolute drawing bounds for large chart containers, preserving drawing order and updating only visible chart elements while scrolling.

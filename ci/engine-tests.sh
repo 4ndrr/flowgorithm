@@ -32,4 +32,7 @@ check png-export python3 -B stress_test.py 1000 10000 --export --output "$result
 check mixed-png-export python3 -B stress_test.py 10000 --mixed --export --scale 1 --output "$results/stress" --timeout 300
 check scrolling python3 -B scroll_test.py 1000 10000 50000 100000 --output "$results/scroll" --timeout 300
 check mixed-scrolling python3 -B scroll_test.py 10000 --mixed --output "$results/scroll" --timeout 300
+check loading python3 -B load_test.py 1000 10000 50000 100000 --output "$results/loading"
+check mixed-loading python3 -B load_test.py 10000 --mixed --output "$results/loading"
+check unique-loading python3 -B load_test.py 10000 --unique --output "$results/loading"
 exit "$status"

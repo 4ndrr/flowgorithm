@@ -147,6 +147,40 @@ A repeat using the final build and the extended execution auto-scroll checks pas
 
 An instrumented real editor test on a 2520 × 1858 pixel Retina window submitted 180 synthetic wheel increments over approximately 3 seconds. On the 50,000-assignment chart, the interval index alone produced 22.5 changed window-surface presentations per second, skipping idle command-state refreshes increased this to 31.5, and IOSurface presentation increased it to 42.3, with a median interval of 16.2 ms. The captured window before and after the synthetic scrolling displayed the expected flowchart and controls. This counts changed submitted surfaces and does not measure the display's physical refresh or a manually operated trackpad. Occasional longer intervals remain, and a steady 60 FPS has not been established.
 
+## Build 13 document loading and memory benchmarks
+
+On the local M1 with 8 GB RAM and macOS 27.3, the independent ARM64 engine timed document opening and the first viewport separately at 2× DPI. Measurements use the same generated FPRG files and a 1001 × 801 pixel viewport. Peak footprint includes opening and first-view rendering. Each row is a single run of each build.
+
+| Chart | Open Build 12 | Open Build 13 | First viewport Build 12 | First viewport Build 13 | Peak footprint Build 12 | Peak footprint Build 13 |
+|---|---:|---:|---:|---:|---:|---:|
+| 1,000 assignments | 93 ms | 36 ms | 87 ms | 45 ms | 52.9 MiB | 41.4 MiB |
+| 10,000 assignments | 982 ms | 359 ms | 1,136 ms | 595 ms | 219.5 MiB | 116.7 MiB |
+| 50,000 assignments | 5,959 ms | 2,023 ms | 6,111 ms | 3,905 ms | 868.8 MiB | 411.8 MiB |
+| 100,000 assignments | 11,851 ms | 4,632 ms | 14,154 ms | 7,838 ms | 1,667.8 MiB | 658.8 MiB |
+| 10,000 with conditionals | 1,408 ms | 543 ms | 1,573 ms | 955 ms | 318.4 MiB | 133.5 MiB |
+| 10,000 distinct expressions | 1,286 ms | 547 ms | 1,576 ms | 854 ms | 205.9 MiB | 121.4 MiB |
+| 50,000 distinct expressions | 6,940 ms | 3,462 ms | 8,622 ms | 5,861 ms | 895.8 MiB | 419.0 MiB |
+
+All seven corresponding viewport PNGs were byte-identical between Build 12 and Build 13. The distinct-expression cases prevent measuring exclusively cached expression strings.
+
+The real editor was also launched in an isolated data directory with the 50,000-assignment file and a 2520 × 1858 pixel Retina window. First chart frame time was measured from process launch; ready time was taken when the chart was displayed and process CPU was below 8% for three consecutive half-second samples. Peak RSS was sampled during the run. The two ready-state viewport regions, excluding the toolbar and status bar, matched byte for byte.
+
+| Real editor measurement | Build 12 | Build 13 |
+|---|---:|---:|
+| First chart frame | 21.45 s | 13.84 s |
+| Editor ready | 40.51 s | 25.53 s |
+| Peak RSS | 1,249.2 MiB | 687.8 MiB |
+
+In the repeated full open/save/reopen/execute/viewport stress test, 100,000 assignments completed in 72.28 seconds at a 553.1 MiB peak physical footprint. The preceding local Build 12 regression run took 95.81 seconds and reached 2,259.8 MiB. The 50,000-assignment full stress case completed in 23.33 seconds at 304.5 MiB. All 35 Build 12 scroll regression PNGs, 20 comparable stress viewport images and three comparable full export PNGs matched Build 13 byte for byte. The font/graphics/icon, cache, FPRG, interpreter, generated Python, and print SVG tests also passed.
+
+Reproduce the isolated benchmark after `engine.sh`:
+
+```bash
+python3 -B load_test.py 1000 10000 50000 100000 --output dist/load-tests
+python3 -B load_test.py 10000 --mixed --output dist/load-tests
+python3 -B load_test.py 10000 50000 --unique --output dist/load-tests
+```
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |
@@ -162,7 +196,7 @@ The [macOS ARM64 compatibility workflow](https://github.com/4ndrr/flowgorithm/ac
 
 Each runner downloads and checks the published DMG and ZIP, verifies their SHA-256 checksums, code signatures, ARM64 architecture, document association and matching executable, and launches the actual app. The launch test opens a small `.fprg` via Launch Services and then a much larger chart with a Unicode filename in the same running editor; it checks the actual GDI window pixels using DAISY's snapshot diagnostic. The same test also runs against a fresh source build using the pinned DAISY kit and .NET SDK.
 
-The independent test engine exercises icons, clipping, alpha blending, Retina DPI, cache invalidation, XML open/save/reopen, execution and outputs, functions and parameters, return values, arrays, while/do loops, conditional branches and string conversion, generated Python (executed independently and compared with the engine output), function-by-function print SVG output, interpreter step/pause/resume/stop controls, PNG exports at 1× and 2×, scrolling and execution auto-scroll up to 100,000 assignments. Logs, viewport PNGs and diagnostic window snapshots are uploaded for each OS, including on failure. Each matrix job tests independently. The 100,000-assignment full open/save/reopen/execute case has a 3 GiB RSS guard on hosted runners; smaller stress cases retain the 2,300 MiB guard. Measured peak RSS and physical footprint are reported in the logs.
+The independent test engine exercises icons, clipping, alpha blending, Retina DPI, cache invalidation, XML open/save/reopen, execution and outputs, functions and parameters, return values, arrays, while/do loops, conditional branches and string conversion, generated Python (executed independently and compared with the engine output), function-by-function print SVG output, interpreter step/pause/resume/stop controls, PNG exports at 1× and 2×, scrolling and execution auto-scroll up to 100,000 assignments, and document open and first-viewport benchmarks for repeated, mixed and distinct expressions. Logs, viewport PNGs and diagnostic window snapshots are uploaded for each OS, including on failure. Each matrix job tests independently. The 100,000-assignment full open/save/reopen/execute case has a 3 GiB RSS guard on hosted runners; smaller stress cases retain the 2,300 MiB guard. Measured peak RSS and physical footprint are reported in the logs.
 
 The hosted OS tests use virtualized Apple Silicon hardware and validate compatibility and correctness. Manual tests are still required for physical trackpad feel, monitor transitions, attached printers and interactive UI features outside the automated suite. The workflow does not modify Gatekeeper or SIP. A passing run records test results only for the actual runner versions used.
 
