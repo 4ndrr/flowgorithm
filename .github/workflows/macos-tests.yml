@@ -113,6 +113,12 @@ jobs:
           set -o pipefail
           python3 -B ci/smoke_gui.py dist/ci-build/Flowgorithm.app "$RESULTS/rebuilt-gui" 2>&1 | tee "$RESULTS/rebuilt-gui.log"
 
+      - name: Test synthetic trackpad navigation in the rebuilt editor
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          python3 -B ci/trackpad_gui.py "$RESULTS/trackpad" 2>&1 | tee "$RESULTS/trackpad-gui.log"
+
       - name: Compile independent engine test harness
         id: engine
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

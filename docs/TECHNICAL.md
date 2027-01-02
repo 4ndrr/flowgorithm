@@ -56,6 +56,9 @@ Build 13 replaces the measurement-only 1 × 1 bitmap and graphics context create
 
 Build 14 routes precise two-axis trackpad deltas to the editor together and coalesces queued pixel movements. Native magnification events are accumulated into zoom steps in the Cocoa event pump. `TrackpadInput` computes an approximate anchor in the chart viewport after each completed zoom step. The renderer retains the original font-based zoom and sharp diagram graphics. Ordinary wheel events and input in other windows retain their original routes.
 
+Build 15 registers the chart rectangle and original font-size table with the native gesture handler. At the start of a pinch, it captures a single opaque IOSurface of the chart into a clipped Core Animation layer. Continuous magnification changes the layer transform around the initial gesture anchor; the normal managed zoom handler runs once at the closest existing font size when the gesture ends. The temporary layer is removed after the managed paint or on cancellation. Rectangular GDI+ image clips are intersected directly with the source image, preserving source row stride, and ARM64 SIMD copies opaque pixel groups and window snapshots.
+
+
 ## 7. Native macOS menu bar
 
 The managed `native-menu/NativeMenus.cs` bridge reads the original editor's `MenuStrip` and publishes its hierarchy, labels, enabled and checked state, and shortcuts to Cocoa `NSMenu` objects. Length-prefixed UTF-16 labels preserve Unicode. Native clicks are queued for the editor's existing UI timer, which rechecks the item and its parent menus before invoking its usual `PerformClick` handler. Modal windows block editor commands. The native and classic menu layouts share the same managed items, including the layout toggle. The selection is persisted using the app's macOS preferences, and the editor relayouts immediately after a switch.

@@ -185,6 +185,25 @@ python3 -B load_test.py 10000 50000 --unique --output dist/load-tests
 
 A separate real-editor QA executable sent the private two-axis scroll and magnification messages to the normal editor handler, followed by its zoom-out and zoom-in shortcut commands. All four stages completed and produced three distinct chart views; zooming out and back in returned to the same chart-view checksum. The release executable also passed the ordinary Finder document launch test. These are synthetic gesture messages; physical pinch behavior and sustained 60 FPS require further testing.
 
+## Build 15 trackpad checks
+
+The synthetic native QA probe ran 180 precise scroll events over approximately 3 seconds against a 50,000-assignment chart on the M1 at 2× UI scale. The instrumented executable counted distinct chart surface submissions, which can differ from physical display frames.
+
+| | Build 14 | Build 15 |
+|---|---:|---:|
+| Changed chart frames per second | 49.0 | 56.7 |
+| Median interval between changed frames | 15.7 ms | 15.1 ms |
+| 95th percentile frame interval | 33.1 ms | 24.5 ms |
+
+A separate real-editor pinch probe invokes the Cocoa phase handler, checks that the preview scales continuously and leaves the chart layout intact, then checks the final sharp redraw, cancellation and both keyboard zoom messages. The test can be run after `bash build.sh`:
+
+```bash
+python3 -B ci/trackpad_gui.py dist/trackpad-test
+```
+
+The test is also included in the ARM64 GitHub Actions matrix. Actual touchpad feel and display presentation cadence require physical testing.
+
+
 ## Build 7 package size
 
 | | Build 6 | Build 7 |

@@ -29,6 +29,8 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 
 ## What's new
 
+- **Build 15: continuous pinch zoom and smoother scrolling.** A GPU-composited zoom preview follows finger movement, with a sharp redraw on release. A 50,000-block synthetic scroll test measured 56.7 changed frames per second, compared with 49.0 in Build 14. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.15)
+
 - **Build 14: trackpad navigation.** Precise two-axis scroll handling, native pinch-to-zoom steps with a chart anchor, and Command–`-` / Command–`)` zoom shortcuts. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.14)
 
 - **Build 13: faster loading and lower memory use.** Large charts open much quicker and use roughly half the memory. The app reuses fonts and text measurements instead of creating them again for every block. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.13)
@@ -37,7 +39,7 @@ Flowgorithm is Devin Cook's free tool for learning to program with flowcharts. I
 - **Build 10: much faster PNG export.** In tests, a 1,000-block chart went from 43 to about 3 seconds, and very tall images now work. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.10)
 - **Build 9: faster large charts.** Drawing large flowcharts and saving `.fprg` files is much quicker. [Release notes](https://github.com/4ndrr/flowgorithm/releases/tag/v4.5.0-arm64.9)
 
-Build 14 includes everything from builds 9 through 13. See the [changelog](CHANGELOG.md) for older builds.
+Build 15 includes everything from builds 9 through 14. See the [changelog](CHANGELOG.md) for older builds.
 
 ## Install
 
@@ -93,11 +95,11 @@ Text fields support Command-A, C, X and V.
 
 ## Compatibility tests
 
-[GitHub Actions](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) automatically tests every release on Apple Silicon. The badge at the top of this page shows the current status. Build 13 [passed](https://github.com/4ndrr/flowgorithm/actions/runs/53242210525) on macOS 15.8.3, 26.7.3 and 27.0.1.
+[GitHub Actions](https://github.com/4ndrr/flowgorithm/actions/workflows/macos-tests.yml) automatically tests every release on Apple Silicon. The badge at the top of this page shows the current status. Build 14 [passed on all three Apple Silicon runners](https://github.com/4ndrr/flowgorithm/actions/runs/53303570398).
 
 | Tested automatically | Still needs testing by hand |
 |---|---|
-| Checking the DMG and ZIP, starting the app and opening `.fprg` files | How scrolling feels on a physical trackpad |
+| Checking the DMG and ZIP, starting the app, opening `.fprg` files and synthetic trackpad navigation | How gestures feel on a physical trackpad |
 | Saving and running charts, including functions, arrays and loops | M2, M3 and newer Macs |
 | Step, pause, resume and stop | Moving between different displays |
 | Scrolling, PNG export and generated Python code | Printing on a physical printer |
@@ -180,7 +182,7 @@ See [Testing and performance](docs/TESTING.md) for the full results and method.
 
 ## Known limitations
 
-- Scrolling was tested with simulated wheel input. The feel of a physical trackpad has not been tested by hand, and very large charts can still stutter now and then.
+- Trackpad scroll and pinch navigation have been tested with synthetic input. The feel of physical trackpad gestures and sustained 60 FPS still require hands-on testing. Large charts may pause briefly when the zoom is committed and recalculated.
 - Scrolling, opening and exporting still take more time and memory as charts get very large.
 - Physical printer output and some advanced debugging and code-generation options have not been tested.
 - Moving the window between Retina and non-Retina displays is untested. Restart the app to update the scale.

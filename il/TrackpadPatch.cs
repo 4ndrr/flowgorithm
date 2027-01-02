@@ -66,13 +66,33 @@ static class TrackpadPatch
         il.Emit(OpCodes.Ldloca,point); il.Emit(OpCodes.Call,Property(point.VariableType,"X"));
         il.Emit(OpCodes.Ldloca,point); il.Emit(OpCodes.Call,Property(point.VariableType,"Y")); il.Emit(OpCodes.Call,update); il.Append(done);
 
+        // Publish the chart viewport and zoom table after layout or an ordinary zoom.
+        var region = NewMethod("DaisyTrackpadRegion");
+        il = region.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldfld,Field("picFlowchart"));
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldfld,Field("fontIndex"));
+        il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldfld,Field("FontSize"));
+        il.Emit(OpCodes.Call,Helper("RegisterRegion",4)); il.Emit(OpCodes.Ret);
+        foreach (var method in editor.Methods.Where(method => method.Name is "arrangeControls" or "zoomTo" or "Editor_Load"))
+        {
+            il = method.Body.GetILProcessor();
+            foreach (var ret in method.Body.Instructions.Where(instruction => instruction.OpCode == OpCodes.Ret).ToArray())
+            {
+                ret.OpCode = OpCodes.Ldarg_0;
+                var register = il.Create(OpCodes.Call,region);
+                il.InsertAfter(ret,register);
+                il.InsertAfter(register,il.Create(OpCodes.Ret));
+            }
+        }
+
         var proc=Method(editor,"WndProc",1); il=proc.Body.GetILProcessor(); var original=proc.Body.Instructions.First();
         var pointer=new VariableDefinition(ts.IntPtr); proc.Body.Variables.Add(pointer);
         var msg=new VariableDefinition(ts.Int32); proc.Body.Variables.Add(msg);
         var toLong=new MethodReference("ToInt64",ts.Int64,ts.IntPtr){HasThis=true};
         var gesture=il.Create(OpCodes.Ldarg_0); var isZoom=il.Create(OpCodes.Ldarg_0);
         var keyboard=il.Create(OpCodes.Ldc_I8,-1L); var dispatch=il.Create(OpCodes.Call,zoom);
-        var finish=il.Create(OpCodes.Ldarg_1);
+        var finish=il.Create(OpCodes.Ldarg_1); var preview=il.Create(OpCodes.Ldarg_0);
         // Insert into the existing hook before ordinary wheel processing.
         var block = new List<Instruction>();
         void Add(Instruction instruction) => block.Add(instruction);
@@ -80,12 +100,18 @@ static class TrackpadPatch
         Add(il.Create(OpCodes.Ldarg_1)); Add(il.Create(OpCodes.Call,Message("get_Msg",0))); Add(il.Create(OpCodes.Stloc,msg));
         Add(il.Create(OpCodes.Ldloc,msg)); Add(il.Create(OpCodes.Ldc_I4,0x80e1)); Add(il.Create(OpCodes.Blt,original));
         Add(il.Create(OpCodes.Ldloc,msg)); Add(il.Create(OpCodes.Ldc_I4,0x80e3)); Add(il.Create(OpCodes.Bgt,original));
-        Add(il.Create(OpCodes.Ldarg_0)); Add(il.Create(OpCodes.Call,containsFocus)); Add(il.Create(OpCodes.Brfalse,original));
-        Add(il.Create(OpCodes.Ldloc,msg)); Add(il.Create(OpCodes.Ldc_I4,0x80e1)); Add(il.Create(OpCodes.Bne_Un,isZoom));
+        Add(il.Create(OpCodes.Ldarg_0)); Add(il.Create(OpCodes.Call,containsFocus));
+        var focused=il.Create(OpCodes.Ldloc,msg);
+        Add(il.Create(OpCodes.Brtrue,focused));
+        Add(il.Create(OpCodes.Ldloc,msg)); Add(il.Create(OpCodes.Ldc_I4,0x80e2)); Add(il.Create(OpCodes.Beq,preview));
+        Add(il.Create(OpCodes.Br,original));
+        Add(focused); Add(il.Create(OpCodes.Ldc_I4,0x80e1)); Add(il.Create(OpCodes.Bne_Un,isZoom));
         Add(gesture); LoadPointer("get_WParam"); Add(il.Create(OpCodes.Call,scroll)); Add(il.Create(OpCodes.Br,finish));
         Add(isZoom); LoadPointer("get_WParam"); Add(il.Create(OpCodes.Conv_I4));
         Add(il.Create(OpCodes.Ldloc,msg)); Add(il.Create(OpCodes.Ldc_I4,0x80e3)); Add(il.Create(OpCodes.Beq,keyboard));
         LoadPointer("get_LParam"); Add(il.Create(OpCodes.Br,dispatch)); Add(keyboard); Add(dispatch);
+        Add(preview); Add(il.Create(OpCodes.Ldarg_0)); Add(il.Create(OpCodes.Ldfld,Field("picFlowchart")));
+        Add(il.Create(OpCodes.Call,Helper("FinishPreview",2)));
         Add(finish); Add(il.Create(OpCodes.Ldc_I4_0)); Add(il.Create(OpCodes.Conv_I)); Add(il.Create(OpCodes.Call,Message("set_Result",1))); Add(il.Create(OpCodes.Ret));
         foreach(var instruction in block) il.InsertBefore(original,instruction);
     }

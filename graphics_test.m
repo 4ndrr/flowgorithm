@@ -146,9 +146,30 @@ int main(void) {
         for (int i = 0; i < 4; i++) dest[i] = 0xff0000ff;
         uint32_t colors[] = {0xffff0000, 0x80800000, 0, 0xffffffff};
         uint8_t mask[] = {255, 255, 255, 0};
-        w64_argb_premultiplied(dc, 0, 0, 4, 1, colors, mask);
+        w64_argb_premultiplied(dc, 0, 0, 4, 1, colors, 4, mask);
         assert(dest[0] == 0xffff0000 && dest[1] == 0xff80007f);
         assert(dest[2] == 0xff0000ff && dest[3] == 0xff0000ff);
+        w_gdi32_DeleteDC(dc);
+        w_gdi32_DeleteObject(target);
+
+        // A rectangular crop has a source stride larger than its width.
+        // Verify opaque SIMD groups, mixed alpha, and the final scalar pixel.
+        dc = w_gdi32_CreateCompatibleDC(NULL);
+        target = w64_new_bitmap(131, 2);
+        assert(target && target->bits);
+        w_gdi32_SelectObject(dc, target);
+        target->alpha_dc = 1;
+        dest = (uint32_t *)target->bits;
+        uint32_t cropped[2 * 136];
+        for (int i = 0; i < 131 * 2; i++) dest[i] = 0xff0000ff;
+        for (int i = 0; i < 2 * 136; i++) cropped[i] = 0xff336699;
+        cropped[4 + 17] = 0x80800000;
+        cropped[136 + 4 + 130] = 0;
+        w64_argb_premultiplied(dc, 0, 0, 131, 2, cropped + 4, 136, NULL);
+        for (int i = 0; i < 131 * 2; i++) {
+            uint32_t expected = i == 17 ? 0xff80007f : i == 261 ? 0xff0000ff : 0xff336699;
+            assert(dest[i] == expected);
+        }
         w_gdi32_DeleteDC(dc);
         w_gdi32_DeleteObject(target);
 

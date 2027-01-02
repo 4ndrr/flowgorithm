@@ -2,6 +2,13 @@
 
 All builds are based on Flowgorithm 4.5.0. Downloads are on the [releases page](https://github.com/4ndrr/flowgorithm/releases).
 
+## Build 15
+
+- Added a continuously magnified, clipped Core Animation preview during pinch gestures. Recalculate the original chart layout and restore crisp text once the gesture finishes. Cancelled gestures release the temporary image.
+- Optimized rectangular bitmap clips and opaque ARM64 pixel copies during chart rendering and window presentation.
+- In one synthetic 50,000-assignment editor scroll test, changed chart frames increased from 49.0 to 56.7 per second. These are submitted surface updates, so physical display refresh rates may differ.
+- Extended the GitHub Actions workflow with a real-editor synthetic scroll, pinch, cancellation and keyboard zoom test.
+
 ## Build 14
 
 - Precise trackpad scrolling applies both axes in one viewport update and combines adjacent queued pixel deltas.
