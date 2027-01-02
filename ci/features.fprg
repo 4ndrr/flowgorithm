@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<flowgorithm fileversion="4.2">
+    <attributes><attribute name="name" value="Feature test"/></attributes>
+    <function name="Main" type="None" variable="">
+        <parameters/>
+        <body>
+            <declare name="x" type="Integer" array="False" size=""/>
+            <declare name="values" type="Integer" array="True" size="3"/>
+            <assign variable="x" expression="0"/>
+            <while expression="x &lt; 4">
+                <assign variable="x" expression="x + 1"/>
+            </while>
+            <do expression="x &lt; 6">
+                <assign variable="x" expression="x + 1"/>
+            </do>
+            <assign variable="values[0]" expression="Seven(x)"/>
+            <if expression="values[0] = 42">
+                <then><output expression="&quot;Result: &quot; &amp; ToString(values[0])" newline="True"/></then>
+                <else><output expression="&quot;Wrong&quot;" newline="True"/></else>
+            </if>
+        </body>
+    </function>
+    <function name="Seven" type="Integer" variable="answer">
+        <parameters><parameter name="n" type="Integer" array="False"/></parameters>
+        <body>
+            <declare name="answer" type="Integer" array="False" size=""/>
+            <assign variable="answer" expression="n * 7"/>
+        </body>
+    </function>
+</flowgorithm>
